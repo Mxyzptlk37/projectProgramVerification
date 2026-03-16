@@ -165,6 +165,9 @@ and then prove that the property about [eval0] follows as a consequence.
 To state this "helping" theorem, you might need to introduce some auxilary
 definitions. *)
 
+Lemma eval_big_step_iff e n : eval StringMap.empty e = Some n <-> big_step e n.
+  Proof. Admitted.
+
 Theorem eval0_big_step_iff e n : eval0 e = Some n <-> big_step e n.
 Proof. (* FILL IN HERE (71 LOC helpers and 1 LOC proof) *) Admitted.
 
