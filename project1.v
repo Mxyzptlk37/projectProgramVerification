@@ -164,12 +164,23 @@ and then prove that the property about [eval0] follows as a consequence.
 
 To state this "helping" theorem, you might need to introduce some auxilary
 definitions. *)
-
-Lemma eval_big_step_iff e n : eval StringMap.empty e = Some n <-> big_step e n.
+Lemma big_step_eval e n :big_step e n  ->  eval StringMap.empty e = Some n .
   Proof. Admitted.
+Lemma eval_big_step e n : eval StringMap.empty e = Some n -> big_step e n.
+  Proof. 
+  intros. induction e.
+    +inversion_clear H.
+    +
+  Admitted.
+Lemma eval_big_step_iff e n : eval StringMap.empty e = Some n <-> big_step e n.
+Proof. split.
+  -apply eval_big_step.
+  -apply big_step_eval.
+Qed.
 
 Theorem eval0_big_step_iff e n : eval0 e = Some n <-> big_step e n.
-Proof. (* FILL IN HERE (71 LOC helpers and 1 LOC proof) *) Admitted.
+Proof. 
+(* FILL IN HERE (71 LOC helpers and 1 LOC proof) *) Admitted.
 
 
 (* ########################################################################## *)
