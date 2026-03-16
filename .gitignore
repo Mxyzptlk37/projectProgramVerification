@@ -1,0 +1,11 @@
+.lia.cache
+.library.aux
+.Makefile.coq.d
+.project1.aux
+library.glob
+library.vo[ks]
+library.vo
+Makefile.coq.conf
+project1.glob
+project1.vo
+project1.vo[ks]

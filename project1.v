@@ -2,7 +2,7 @@ From pv Require Import library.
 
 (*
   Student 1: FILL IN YOUR NAME HERE (FILL IN YOUR STUDENT NUMBER HERE)
-  Student 2: FILL IN YOUR NAME HERE (FILL IN YOUR STUDENT NUMBER HERE)
+  Student 2: Merijn Spitters (S1075318)
 *)
 
 (* ########################################################################## *)
