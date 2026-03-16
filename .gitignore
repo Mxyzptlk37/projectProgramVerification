@@ -9,3 +9,4 @@ Makefile.coq.conf
 project1.glob
 project1.vo
 project1.vo[ks]
+.devcontainer

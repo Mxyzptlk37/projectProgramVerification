@@ -180,7 +180,9 @@ Qed.
 
 Theorem eval0_big_step_iff e n : eval0 e = Some n <-> big_step e n.
 Proof. 
-(* FILL IN HERE (71 LOC helpers and 1 LOC proof) *) Admitted.
+  unfold eval0. apply eval_big_step_iff. 
+Qed.
+(* FILL IN HERE (71 LOC helpers and 1 LOC proof) *)
 
 
 (* ########################################################################## *)
