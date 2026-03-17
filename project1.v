@@ -168,40 +168,28 @@ definitions. *)
 Lemma eval_subst (x : string) (v : val) (e : expr) :
    forall st, eval (StringMap.insert x v st) e = eval st (subst x v e).
 Proof.
-  induction e; simpl.
+  induction e; simpl; intros st; try done; try rewrite IHe1.
   - (* EVar *)
-    destruct (String.eq_dec s x) as [->|Hne]; intros st.
-    + rewrite StringMap.lookup_insert. rewrite String.eq_dec_eq. done.
-    + rewrite StringMap.lookup_insert. rewrite String.eq_dec_neq; done.
-  - (* EVal *)
-    done.
+    destruct (String.eq_dec s x) as [->|Hne]; rewrite StringMap.lookup_insert; 
+    [by rewrite String.eq_dec_eq| by rewrite String.eq_dec_neq].
   - (* ELet *)
-    intros st. rewrite IHe1.
     destruct (eval st (subst x v e1)); [|done].
-    destruct (String.eq_dec s x) as [->|Hne]. 
-    + rewrite StringMap.insert_insert. rewrite String.eq_dec_eq. done.
-    +rewrite StringMap.insert_insert. rewrite String.eq_dec_neq by done. apply IHe2.
+    destruct (String.eq_dec s x) as [->|Hne]; rewrite StringMap.insert_insert.
+    + by rewrite String.eq_dec_eq.
+    + rewrite String.eq_dec_neq by done. apply IHe2.
   - (* EOp *)
-    intros st. rewrite IHe1, IHe2. done.
+    by rewrite IHe2.
   - (* EIf *)
-    intros st. rewrite IHe1.
-    destruct (eval st (subst x v e1)) as [[[]|]|]; done.
+    by destruct (eval st (subst x v e1)) as [[[]|]|].
 Qed.
 
 Lemma big_step_eval e n : big_step e n -> eval StringMap.empty e = Some n.
 Proof.
-  induction 1; simpl.
-  - (* EVal *) done.
+  induction 1; simpl; [done|..]; rewrite IHbig_step1; try done.
   - (* ELet *)
-    rewrite IHbig_step1.
-    rewrite <-eval_subst in IHbig_step2.
-    done.
+    by rewrite <-eval_subst in IHbig_step2.
   - (* EOp *)
-    rewrite IHbig_step1. rewrite IHbig_step2. done.
-  - (* EIf true *)
-    rewrite IHbig_step1. done.
-  - (* EIf false *)
-    rewrite IHbig_step1. done.
+    by rewrite IHbig_step2.
 Qed.
 
 Lemma eval_big_step e n : eval StringMap.empty e = Some n -> big_step e n.
