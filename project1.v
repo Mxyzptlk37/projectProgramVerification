@@ -185,7 +185,7 @@ Qed.
 
 Lemma big_step_eval e n : big_step e n -> eval StringMap.empty e = Some n.
 Proof.
-  induction 1; simpl; [done|..]; rewrite IHbig_step1; try done.
+  induction 1; simpl; try rewrite IHbig_step1; try done.
   + (* ELet *)
     by rewrite <-eval_subst in IHbig_step2.
   + (* EOp *)
