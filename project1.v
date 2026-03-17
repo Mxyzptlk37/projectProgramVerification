@@ -169,26 +169,26 @@ Lemma eval_subst (x : string) (v : val) (e : expr) :
    forall st, eval (StringMap.insert x v st) e = eval st (subst x v e).
 Proof.
   induction e; simpl; intros st; try done; try rewrite IHe1.
-  - (* EVar *)
+  + (* EVar *)
     destruct (String.eq_dec s x) as [->|Hne]; rewrite StringMap.lookup_insert; 
     [by rewrite String.eq_dec_eq| by rewrite String.eq_dec_neq].
-  - (* ELet *)
+  + (* ELet *)
     destruct (eval st (subst x v e1)); [|done].
     destruct (String.eq_dec s x) as [->|Hne]; rewrite StringMap.insert_insert.
-    + by rewrite String.eq_dec_eq.
-    + rewrite String.eq_dec_neq by done. apply IHe2.
-  - (* EOp *)
+    - by rewrite String.eq_dec_eq.
+    - rewrite String.eq_dec_neq by done. apply IHe2.
+  + (* EOp *)
     by rewrite IHe2.
-  - (* EIf *)
+  + (* EIf *)
     by destruct (eval st (subst x v e1)) as [[[]|]|].
 Qed.
 
 Lemma big_step_eval e n : big_step e n -> eval StringMap.empty e = Some n.
 Proof.
   induction 1; simpl; [done|..]; rewrite IHbig_step1; try done.
-  - (* ELet *)
+  + (* ELet *)
     by rewrite <-eval_subst in IHbig_step2.
-  - (* EOp *)
+  + (* EOp *)
     by rewrite IHbig_step2.
 Qed.
 
@@ -200,8 +200,8 @@ Lemma eval_big_step e n : eval StringMap.empty e = Some n -> big_step e n.
   Admitted.
 Lemma eval_big_step_iff e n : eval StringMap.empty e = Some n <-> big_step e n.
 Proof. split.
-  -apply eval_big_step.
-  -apply big_step_eval.
+  +apply eval_big_step.
+  +apply big_step_eval.
 Qed.
 
 Theorem eval0_big_step_iff e n : eval0 e = Some n <-> big_step e n.
