@@ -1,7 +1,7 @@
 From pv Require Import library.
 
 (*
-  Student 1: FILL IN YOUR NAME HERE (FILL IN YOUR STUDENT NUMBER HERE)
+  Student 1: Bas Schram (s1077289)
   Student 2: Merijn Spitters (S1075318)
 *)
 
@@ -164,8 +164,46 @@ and then prove that the property about [eval0] follows as a consequence.
 
 To state this "helping" theorem, you might need to introduce some auxilary
 definitions. *)
-Lemma big_step_eval e n :big_step e n  ->  eval StringMap.empty e = Some n .
-  Proof. Admitted.
+
+Lemma eval_subst (x : string) (v : val) (e : expr) :
+   forall st, eval (StringMap.insert x v st) e = eval st (subst x v e).
+Proof.
+  induction e; simpl.
+  - (* EVar *)
+    destruct (String.eq_dec s x) as [->|Hne]; intros st.
+    + rewrite StringMap.lookup_insert. rewrite String.eq_dec_eq. done.
+    + rewrite StringMap.lookup_insert. rewrite String.eq_dec_neq; done.
+  - (* EVal *)
+    done.
+  - (* ELet *)
+    intros st. rewrite IHe1.
+    destruct (eval st (subst x v e1)); [|done].
+    destruct (String.eq_dec s x) as [->|Hne]. 
+    + rewrite StringMap.insert_insert. rewrite String.eq_dec_eq. done.
+    +rewrite StringMap.insert_insert. rewrite String.eq_dec_neq by done. apply IHe2.
+  - (* EOp *)
+    intros st. rewrite IHe1, IHe2. done.
+  - (* EIf *)
+    intros st. rewrite IHe1.
+    destruct (eval st (subst x v e1)) as [[[]|]|]; done.
+Qed.
+
+Lemma big_step_eval e n : big_step e n -> eval StringMap.empty e = Some n.
+Proof.
+  induction 1; simpl.
+  - (* EVal *) done.
+  - (* ELet *)
+    rewrite IHbig_step1.
+    rewrite <-eval_subst in IHbig_step2.
+    done.
+  - (* EOp *)
+    rewrite IHbig_step1. rewrite IHbig_step2. done.
+  - (* EIf true *)
+    rewrite IHbig_step1. done.
+  - (* EIf false *)
+    rewrite IHbig_step1. done.
+Qed.
+
 Lemma eval_big_step e n : eval StringMap.empty e = Some n -> big_step e n.
   Proof. 
   intros. induction e.
