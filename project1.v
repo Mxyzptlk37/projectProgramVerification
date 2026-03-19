@@ -333,6 +333,96 @@ Could we have defined [big_step] with substitution as a recursive function
   [big_step].
 - If your answer is "no", explain what trouble we run into. *)
 
+(* yes, but only for succesful cases. 
+Thus if eval returns none we do not have this in the inductive relation*)
+
+Inductive eval_rel : stringmap val -> expr -> val -> Prop :=
+  | EvalVal st v :
+      eval_rel st (EVal v) v
+  | EvalVar st x v :
+      StringMap.lookup st x = Some v ->
+      eval_rel st (EVar x) v
+  | EvalLet st x e1 e2 v1 v2 :
+      eval_rel st e1 v1 ->
+      eval_rel (StringMap.insert x v1 st) e2 v2 ->
+      eval_rel st (ELet x e1 e2) v2
+  | EvalOp st op e1 e2 v1 v2 v :
+      eval_rel st e1 v1 ->
+      eval_rel st e2 v2 ->
+      eval_bin_op op v1 v2 = Some v ->
+      eval_rel st (EOp op e1 e2) v
+  | EvalIfTrue st e1 e2 e3 v :
+      eval_rel st e1 (VBool true) ->
+      eval_rel st e2 v ->
+      eval_rel st (EIf e1 e2 e3) v
+  | EvalIfFalse st e1 e2 e3 v :
+      eval_rel st e1 (VBool false) ->
+      eval_rel st e3 v ->
+      eval_rel st (EIf e1 e2 e3) v.
+
+
+Lemma eval_rel_iff (st : stringmap val) (e : expr) (v : val) :
+  eval_rel st e v <-> eval st e = Some v.
+Proof.
+  split.
+  - (* eval_rel -> eval *)
+    induction 1; simpl;[done|done|..];
+    rewrite IHeval_rel1;
+    by try rewrite IHeval_rel2.
+  - (* eval -> eval_rel *)
+    revert st v.
+    induction e; intros; simpl in *.
+    + (* EVar *)
+      by apply EvalVar.
+    + (* EVal *)
+      simplify_eq. apply EvalVal.
+    + (* ELet *)
+      destruct (eval st e1) eqn:He1; [|done].
+      apply EvalLet with (v1 := v0);
+      [by apply IHe1|by apply IHe2].
+    + (* EOp *)
+      destruct (eval st e1) eqn:He1; [|done].
+      destruct (eval st e2) eqn:He2; [|done].
+      eapply EvalOp;
+      [by apply IHe1|by apply IHe2|done].
+    + (* EIf *)
+      destruct (eval st e1) eqn:He1; [|done].
+      destruct v0 as [b|]; [|done].
+      destruct b.
+      * apply EvalIfTrue.
+        -- by apply IHe1.
+        -- by apply IHe2. 
+      * apply EvalIfFalse.
+        -- by apply IHe1.
+        -- by apply IHe3.
+Qed.
+
+(*no, the implementation below for example gives a problem with recursion to subst *)
+(* 
+Fixpoint big_step_fn (e : expr) : option val :=
+  match e with
+  | EVal v => Some v
+  | EVar _ => None
+  | ELet x e1 e2 =>
+      match big_step_fn e1 with
+      | Some v1 => big_step_fn (subst x v1 e2)  (* ← NOT a subterm of e! *)
+      | None => None
+      end
+  | EOp op e1 e2 =>
+      match big_step_fn e1, big_step_fn e2 with
+      | Some v1, Some v2 => eval_bin_op op v1 v2
+      | _, _ => None
+      end
+  | EIf e1 e2 e3 =>
+      match big_step_fn e1 with
+      | Some (VBool true)  => big_step_fn e2
+      | Some (VBool false) => big_step_fn e3
+      | _ => None
+      end
+  end.
+*)
+
+
 (* ========================================================================== *)
 (** ** Extension 2 (moderate) *)
 (* ========================================================================== *)
