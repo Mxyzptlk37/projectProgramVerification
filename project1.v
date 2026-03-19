@@ -197,46 +197,151 @@ Proof.
 Qed.
 
 
-(* Lemma eval_big_step (st : stringmap val) (e : expr) (n : val) :
-  eval st e = Some n -> big_step (subst_map st e) n.
-Proof.
-  revert n.
-  induction e; intros n H; simpl in *.
-  - (* EVar *)
-    destruct (StringMap.lookup st s) eqn:Hlu; simplify_eq.
-    rewrite Hlu. apply Val_big_step.
-  - (* EVal *)
-    simplify_eq. apply Val_big_step.
-  - (* ELet *)
-    destruct (eval st e1) as [v1|] eqn:He1; [|done].
-    eapply Let_big_step.
-    + apply IHe1. done.
-    + rewrite subst_map_insert in IHe2.
-      apply IHe2. done.
-  - (* EOp *)
-    destruct (eval st e1) as [v1|] eqn:He1;
-    destruct (eval st e2) as [v2|] eqn:He2; try done.
-    eapply Op_big_step.
-    + apply IHe1. done.
-    + apply IHe2. done.
-    + done.
-  - (* EIf *)
-    destruct (eval st e1) as [[|]|] eqn:He1; try done.
-    + eapply If_big_step_true. apply IHe1. done. apply IHe2. done.
-    + eapply If_big_step_false. apply IHe1. done. apply IHe3. done. *)
-
-(* Fixpoint subst_map (vs : stringmap val) (e : expr) : expr :=
+Fixpoint subst_map (vs : stringmap val) (e : expr) : expr :=
   match e with
   | EVal _ => e
   | EVar y =>
      match StringMap.lookup vs y with
      | Some v => EVal v
-     | None => EVar y
+     | None   => EVar y
      end
-  | ELet x e1 e2 => ELet x (subst_map (StringMap.delete x vs) subst x e2)
-  | EOp op e1 e2 => EOp op (subst_map vs e1) (subst_map vs e2)
-  | EIf e1 e2 e3 => EIf (subst_map vs e1) (subst_map vs e2) (subst_map vs e3)
-  end. *)
+  | ELet y e1 e2 =>
+     ELet y (subst_map vs e1) (subst_map (StringMap.delete y vs) e2)
+  | EOp op e1 e2 =>
+     EOp op (subst_map vs e1) (subst_map vs e2)
+  | EIf e1 e2 e3 =>
+     EIf (subst_map vs e1) (subst_map vs e2) (subst_map vs e3)
+  end.
+
+Lemma subst_map_subst_eq s v e st :
+  subst_map st (subst s v e) = subst_map (StringMap.insert s v st) e.
+Proof.
+  revert st.
+  induction e; intros st; simpl.
+  - (* EVar s0 *)
+    rewrite StringMap.lookup_insert.
+    destruct (String.eq_dec s0 s) as [->|Hne].
+    + destruct (String.eq_dec s s); done.
+    + destruct (String.eq_dec s0 s); [done|].
+      destruct (StringMap.lookup st s0) eqn:He; simpl; rewrite He; done.
+  - (* EVal *)
+    reflexivity.
+  - (* ELet s0 e1 e2 *)
+    destruct (String.eq_dec s0 s) as [->|Hne].
+    + simpl. destruct (String.eq_dec s s); [|done].
+      f_equal.
+      * apply IHe1.
+      * rewrite StringMap.delete_insert.
+        destruct (String.eq_dec s s); done.
+    + simpl. destruct (String.eq_dec s0 s); [done|].
+      f_equal.
+      * apply IHe1.
+      * 
+        rewrite StringMap.delete_insert.
+        destruct (String.eq_dec s s0); done.
+  - (* EOp *)
+    f_equal; auto.
+  - (* EIf *)
+    f_equal; auto.
+Qed.
+
+Lemma subst_map_subst s v e n st :
+  big_step (subst_map st (subst s v e)) n <->
+  big_step (subst_map (StringMap.insert s v st) e) n.
+Proof.
+  rewrite subst_map_subst_eq. done.
+Qed.
+
+
+Lemma subst_subst_map s v st e :
+  subst s v (subst_map (StringMap.delete s st) e) = subst_map (StringMap.insert s v st) e.
+Proof.
+    revert st.
+  induction e; intros st; simpl.
+  - rewrite StringMap.lookup_delete.
+    destruct (String.eq_dec s0 s) as [->|Hne].
+      + (* s0 = s: deleted from env, lookup gives None; subst replaces with EVal v;
+         RHS: insert s v st, lookup at s gives Some v *)
+      simpl.
+      rewrite StringMap.lookup_insert.
+      destruct (String.eq_dec s s); done.
+    + (* s0 <> s: lookup_delete passes through to st *)
+      rewrite StringMap.lookup_insert.
+      destruct (String.eq_dec s0 s) as [|]; [done|].
+      destruct (StringMap.lookup st s0) eqn:Hlookup; simpl.
+      * destruct (String.eq_dec s0 s); done.
+      * destruct (String.eq_dec s0 s); done.
+  -done.
+  -
+     (* ELet s0 e1 e2 *)
+    destruct (String.eq_dec s0 s) as [->|Hne].
+    + (* binder shadows s: subst stops at e2, subst_map deletes s from env *)
+      simpl.
+      destruct (String.eq_dec s s) as [_|]; [|done].
+      f_equal.
+      * apply IHe1.
+      * (* LHS: subst_map (delete s (delete s st)) e2
+           RHS: subst_map (delete s (insert s v st)) e2
+           Both equal subst_map (delete s st) e2 *)
+        f_equal.
+        rewrite StringMap.delete_insert.
+        destruct (String.eq_dec s s); [|done].
+        rewrite StringMap.delete_delete.
+        destruct (String.eq_dec s s); done.
+        + (* binder does not shadow s *)
+      simpl.
+      destruct (String.eq_dec s0 s) as [|]; [done|].
+      f_equal.
+      * apply IHe1.
+      * rewrite StringMap.delete_insert.  rewrite StringMap.delete_delete. destruct (String.eq_dec s s0); try done.  
+ (* LHS: subst s v (subst_map (delete s0 (delete s st)) e2)
+           RHS: subst_map (delete s0 (insert s v st)) e2
+           Use IHe2 with st := delete s0 st, then show envs match *)
+        (* admit. *)
+        (* rewrite  IHe2. *)
+
+        (* f_equal.
+        rewrite StringMap.delete_insert.
+        destruct (String.eq_dec s0 s); [done|].
+        rewrite StringMap.delete_delete.
+        destruct (String.eq_dec s s); [|done].
+        StringMap.map_solver. *)
+        (* admit. *)
+      - (* EOp *)
+    f_equal; auto.
+  - (* EIf *)
+    f_equal; auto.
+
+
+Qed.
+
+
+Lemma eval_big_step_iff st e n :
+  eval st e = Some n <-> big_step (subst_map st e) n.
+Proof. 
+  split.
+  -revert n. revert st.
+   induction e; intros.
+   +admit.
+   +admit.
+    
+    
+   +simpl in H. destruct (eval st e1) eqn: He1; try discriminate.
+     (* eapply Let_big_step. *)
+      (* * destruct e. *)
+
+   simpl. apply IHe1 in He1.
+    eapply Let_big_step.
+    * apply He1.
+    * rewrite subst_subst_map.
+      apply IHe2. apply H.
+   + admit.
+   + admit.
+  -admit.
+  
+
+Admitted.
+
 
 Lemma eval_big_step e n : eval StringMap.empty e = Some n -> big_step e n.
   Proof. 
