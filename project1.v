@@ -316,14 +316,16 @@ Proof.
 Qed.
 
 
-Lemma eval_big_step_iff st e n :
-  eval st e = Some n <-> big_step (subst_map st e) n.
+Lemma eval_big_step_if st e n :
+  eval st e = Some n -> big_step (subst_map st e) n.
 Proof. 
-  split.
-  -revert n. revert st.
+  (* split. *)
+  revert n. revert st.
    induction e; intros.
-   +admit.
-   +admit.
+   +simpl. destruct (StringMap.lookup st s) eqn:Hst;simpl in H. 
+     * rewrite Hst in H. simplify_eq. apply Val_big_step.
+     * congruence. 
+   +simpl in *. inv H. apply Val_big_step.
     
     
    +simpl in H. destruct (eval st e1) eqn: He1; try discriminate.
@@ -335,44 +337,42 @@ Proof.
     * apply He1.
     * rewrite subst_subst_map.
       apply IHe2. apply H.
-   + admit.
-   + admit.
-  -admit.
-  
-
-Admitted.
-
-
-Lemma eval_big_step e n : eval StringMap.empty e = Some n -> big_step e n.
-  Proof. 
-  revert n.
-  induction e.
-    -intros n H. inversion_clear H.
-    -intros n H. simpl in H. injection H as <-. constructor. 
-    -intros n H. simpl in H. destruct (eval StringMap.empty e1) eqn:H2; try discriminate.
-      eapply Let_big_step.  
-      + specialize IHe1 with v as IHv. apply IHv. done.      
-      + rewrite eval_subst in H.  admit.
-    -intros n H. simpl in H.
-      destruct (eval StringMap.empty e1) as [n1|] eqn:He1; [|discriminate].
-      destruct (eval StringMap.empty e2) as [n2|] eqn:He2; [|discriminate].
-      (* H is now: eval_bin_op b n1 n2 = Some n *)
+   +  simpl in H.
+      destruct (eval st e1) as [n1|] eqn:He1; [|discriminate].
+      destruct (eval st e2) as [n2|] eqn:He2; [|discriminate].
       eapply Op_big_step.
-      + apply IHe1. reflexivity.
-      + apply IHe2. reflexivity.
-      + exact H.
-
-    
-    
-    - intros n H. simpl in H.
-      destruct (eval StringMap.empty e1) as [n1|] eqn:He1; [|discriminate].
+      * apply IHe1. done. 
+      * apply IHe2. done. 
+      * exact H.
+   + simpl in H.
+      destruct (eval st e1) as [n1|] eqn:He1; [|discriminate].
       destruct n1 as [n2|] eqn:n1eq ;[|discriminate].
       destruct n2 eqn:n2eq.
-      +eapply If_big_step_true; [by apply IHe1|by apply IHe2].
-      +eapply If_big_step_false; [by apply IHe1|by apply IHe3].
+      *eapply If_big_step_true; [by apply IHe1|by apply IHe2].
+      *eapply If_big_step_false; [by apply IHe1|by apply IHe3].
+Qed.
+  
 
-      (* destruct (eval StringMap.empty e2) as [n2|] eqn:He2; [|discriminate]. *)
-  Admitted.
+
+Lemma subst_map_empty e : subst_map StringMap.empty e = e.
+Proof.
+  induction e; simpl.
+  - (* EVar *)
+     reflexivity.
+  - (* EVal *)
+    reflexivity.
+  - (* ELet *)
+    rewrite StringMap.delete_empty.
+    f_equal; auto.
+  - (* EOp *)
+    f_equal; auto.
+  - (* EIf *)
+    f_equal; auto.
+Qed.
+Lemma eval_big_step e n : eval StringMap.empty e = Some n -> big_step e n.
+  Proof. intros.
+rewrite <- (subst_map_empty e).
+by apply eval_big_step_if.
 
 Lemma eval_big_step_iff e n : eval StringMap.empty e = Some n <-> big_step e n.
 Proof. split.
