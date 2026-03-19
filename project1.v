@@ -114,7 +114,9 @@ done in the homework of week 4 and week 5. The big step semantics does not keep
 track of a variable environment. Instead, it immediately substitutes the
 variables upon encountering an [ELet]. For this, we define the usual
 substitution function [subst]. *)
-
+(* Lemma test n : eval StringMap.empty (EVal v) = Some n -> big_step e n.
+Lemma test n : eval (EVal v) = Some n -> big_step e n. *)
+(* Proof. *)
 Fixpoint subst (x : string) (w : val) (e : expr) : expr :=
   match e with
   | EVal _ => e
@@ -136,7 +138,7 @@ Inductive big_step : expr -> val -> Prop :=
      big_step e1 v1 ->
      big_step e2 v2 ->
      eval_bin_op op v1 v2 = Some v ->
-     big_step (EOp op e1 e2) v
+     big_step (EOp op e1 e2) v 
   | If_big_step_true e1 e2 e3 v :
      big_step e1 (VBool true) ->
      big_step e2 v ->
@@ -165,6 +167,8 @@ and then prove that the property about [eval0] follows as a consequence.
 To state this "helping" theorem, you might need to introduce some auxilary
 definitions. *)
 
+
+
 Lemma eval_subst (x : string) (v : val) (e : expr) :
    forall st, eval (StringMap.insert x v st) e = eval st (subst x v e).
 Proof.
@@ -192,12 +196,79 @@ Proof.
     by rewrite IHbig_step2.
 Qed.
 
+
+(* Lemma eval_big_step (st : stringmap val) (e : expr) (n : val) :
+  eval st e = Some n -> big_step (subst_map st e) n.
+Proof.
+  revert n.
+  induction e; intros n H; simpl in *.
+  - (* EVar *)
+    destruct (StringMap.lookup st s) eqn:Hlu; simplify_eq.
+    rewrite Hlu. apply Val_big_step.
+  - (* EVal *)
+    simplify_eq. apply Val_big_step.
+  - (* ELet *)
+    destruct (eval st e1) as [v1|] eqn:He1; [|done].
+    eapply Let_big_step.
+    + apply IHe1. done.
+    + rewrite subst_map_insert in IHe2.
+      apply IHe2. done.
+  - (* EOp *)
+    destruct (eval st e1) as [v1|] eqn:He1;
+    destruct (eval st e2) as [v2|] eqn:He2; try done.
+    eapply Op_big_step.
+    + apply IHe1. done.
+    + apply IHe2. done.
+    + done.
+  - (* EIf *)
+    destruct (eval st e1) as [[|]|] eqn:He1; try done.
+    + eapply If_big_step_true. apply IHe1. done. apply IHe2. done.
+    + eapply If_big_step_false. apply IHe1. done. apply IHe3. done. *)
+
+(* Fixpoint subst_map (vs : stringmap val) (e : expr) : expr :=
+  match e with
+  | EVal _ => e
+  | EVar y =>
+     match StringMap.lookup vs y with
+     | Some v => EVal v
+     | None => EVar y
+     end
+  | ELet x e1 e2 => ELet x (subst_map (StringMap.delete x vs) subst x e2)
+  | EOp op e1 e2 => EOp op (subst_map vs e1) (subst_map vs e2)
+  | EIf e1 e2 e3 => EIf (subst_map vs e1) (subst_map vs e2) (subst_map vs e3)
+  end. *)
+
 Lemma eval_big_step e n : eval StringMap.empty e = Some n -> big_step e n.
   Proof. 
-  intros. induction e.
-    +inversion_clear H.
-    +
+  revert n.
+  induction e.
+    -intros n H. inversion_clear H.
+    -intros n H. simpl in H. injection H as <-. constructor. 
+    -intros n H. simpl in H. destruct (eval StringMap.empty e1) eqn:H2; try discriminate.
+      eapply Let_big_step.  
+      + specialize IHe1 with v as IHv. apply IHv. done.      
+      + rewrite eval_subst in H.  admit.
+    -intros n H. simpl in H.
+      destruct (eval StringMap.empty e1) as [n1|] eqn:He1; [|discriminate].
+      destruct (eval StringMap.empty e2) as [n2|] eqn:He2; [|discriminate].
+      (* H is now: eval_bin_op b n1 n2 = Some n *)
+      eapply Op_big_step.
+      + apply IHe1. reflexivity.
+      + apply IHe2. reflexivity.
+      + exact H.
+
+    
+    
+    - intros n H. simpl in H.
+      destruct (eval StringMap.empty e1) as [n1|] eqn:He1; [|discriminate].
+      destruct n1 as [n2|] eqn:n1eq ;[|discriminate].
+      destruct n2 eqn:n2eq.
+      +eapply If_big_step_true; [by apply IHe1|by apply IHe2].
+      +eapply If_big_step_false; [by apply IHe1|by apply IHe3].
+
+      (* destruct (eval StringMap.empty e2) as [n2|] eqn:He2; [|discriminate]. *)
   Admitted.
+
 Lemma eval_big_step_iff e n : eval StringMap.empty e = Some n <-> big_step e n.
 Proof. split.
   +apply eval_big_step.
