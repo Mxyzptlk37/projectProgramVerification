@@ -502,10 +502,12 @@ Proof.
   inv Hop; inv Hv1; inv Hv2; simpl;
   eexists; split; try done; try constructor.
 Qed.
+
 Lemma env_typed_empty : env_typed StringMap.empty StringMap.empty.
 Proof.
-  intros x A. rewrite StringMap.lookup_empty. done.
+  intros x A. by rewrite StringMap.lookup_empty.
 Qed.
+
 Lemma env_typed_insert st Gamma x v A :
   env_typed st Gamma ->
   val_typed v A ->
