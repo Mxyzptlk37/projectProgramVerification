@@ -487,26 +487,85 @@ with val_typed : val -> ty -> Prop :=
      val_typed (VNat n) TNat.
 
 
-Lemma typed_eval_some  e A v:
-typed StringMap.empty e A -> eval StringMap.empty e = Some v.
+
+Definition env_typed (st : stringmap val) (Gamma : stringmap ty) : Prop :=
+  forall x A, StringMap.lookup Gamma x = Some A ->
+  exists v, StringMap.lookup st x = Some v /\ val_typed v A.
+
+Lemma eval_bin_op_typed op v1 v2 A1 A2 B :
+  bin_op_typed op A1 A2 B ->
+  val_typed v1 A1 ->
+  val_typed v2 A2 ->
+  exists v, eval_bin_op op v1 v2 = Some v /\ val_typed v B.
+Proof. 
+  intros Hop Hv1 Hv2.
+  inv Hop; inv Hv1; inv Hv2; simpl;
+  eexists; split; try done; try constructor.
+Qed.
+Lemma env_typed_empty : env_typed StringMap.empty StringMap.empty.
 Proof.
-  revert v. induction e; intros.
-  - inv H.
-  -simpl in *.
-   
+  intros x A. rewrite StringMap.lookup_empty. done.
+Qed.
+Lemma env_typed_insert st Gamma x v A :
+  env_typed st Gamma ->
+  val_typed v A ->
+  env_typed (StringMap.insert x v st) (StringMap.insert x A Gamma).
+Proof.
+  intros Henv Hv x' A'.
+  rewrite StringMap.lookup_insert.
+  destruct (String.eq_dec x' x) as [->|Hne].
+  - intros [= <-]. exists v. by rewrite StringMap.lookup_insert, String.eq_dec_eq.
+  - intros Hlookup. destruct (Henv x' A' Hlookup) as [v' [Hlookup' Htyped]].
+    exists v'. by rewrite StringMap.lookup_insert, String.eq_dec_neq.
+Qed.
 
-Admitted.
+Lemma typed_eval_some_gen (Gamma : stringmap ty) (st : stringmap val) e A :
+  env_typed st Gamma ->
+  typed Gamma e A ->
+  exists v, eval st e = Some v /\ val_typed v A.
+Proof.
+  intros Henv Htyped.
+  revert st Henv.
+  induction Htyped; intros st Henv; simpl.
+  - (* EVal *)
+    by exists v.
+  - (* EVar *)
+    destruct (Henv x A H) as [v [Hlookup Hval]].
+    by exists v.
+  - (* ELet *)
+    destruct (IHHtyped1 st Henv) as [v1 [He1 Hv1]].
+    rewrite He1.
+    apply IHHtyped2.
+    by apply env_typed_insert.
+  - (* EOp *)
+    destruct (IHHtyped1 st Henv) as [v1 [He1 Hv1]].
+    destruct (IHHtyped2 st Henv) as [v2 [He2 Hv2]].
+    rewrite He1, He2.
+    by apply eval_bin_op_typed with A1 A2.
+  - (* EIf *)
+    destruct (IHHtyped1 st Henv) as [v1 [He1 Hv1]].
+    rewrite He1.
+    inv Hv1.
+    destruct b.
+    + by apply IHHtyped2.
+    + by apply IHHtyped3.
+Qed.
 
-Theorem typed_implies_some e A v:
-typed StringMap.empty e A -> eval0 e = Some v.
+Lemma typed_eval_some e A :
+  typed StringMap.empty e A -> exists v, eval StringMap.empty e = Some v.
+Proof.
+  intros Htyped.
+  destruct (typed_eval_some_gen StringMap.empty StringMap.empty e A
+    env_typed_empty Htyped) as [v [He _]].
+  by exists v.
+Qed.
+
+Theorem typed_implies_some e A:
+typed StringMap.empty e A -> exists v, eval0 e = Some v.
 Proof.
   intros H.
   unfold eval0. by apply (typed_eval_some _ A).
 Qed. 
-
-
-
-
 
 
 (* ========================================================================== *)
