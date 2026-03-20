@@ -437,6 +437,60 @@ the result through equivalence with a big- or small-step semantics.
 Hint: A key ingredient of the proof is a definition stating that the variable
 environment [st] is well-typed. *)
 
+
+
+Inductive ty :=
+  | TNat : ty
+  | TBool : ty
+  | TFun : ty -> ty -> ty.
+
+Inductive bin_op_typed : bin_op -> ty -> ty -> ty -> Prop :=
+  | AddOp_typed :
+     bin_op_typed AddOp TNat TNat TNat
+  | SubOp_typed :
+     bin_op_typed SubOp TNat TNat TNat
+  | LeOp_typed :
+     bin_op_typed LeOp TNat TNat TBool
+  | LtOp_typed :
+     bin_op_typed LtOp TNat TNat TBool
+  | EqOp_Nat_typed :
+     bin_op_typed EqOp TNat TNat TBool
+  | EqOp_Bool_typed :
+     bin_op_typed EqOp TBool TBool TBool.
+
+
+Inductive typed : stringmap ty -> expr -> ty -> Prop :=
+  | Val_typed Gamma v A :
+     val_typed v A ->
+     typed Gamma (EVal v) A
+  | Var_typed Gamma x A :
+     StringMap.lookup Gamma x = Some A ->
+     typed Gamma (EVar x) A
+  | Let_typed Gamma x e1 e2 A1 B :
+    typed Gamma e1 A1 ->
+    typed (StringMap.insert x A1 Gamma) e2 B ->
+    typed Gamma (ELet x e1 e2) B
+  | Op_typed Gamma op e1 e2 A1 A2 B :
+     bin_op_typed op A1 A2 B ->
+     typed Gamma e1 A1 ->
+     typed Gamma e2 A2 ->
+     typed Gamma (EOp op e1 e2) B
+  | If_typed Gamma e1 e2 e3 B :
+     typed Gamma e1 TBool ->
+     typed Gamma e2 B ->
+     typed Gamma e3 B ->
+     typed Gamma (EIf e1 e2 e3) B
+with val_typed : val -> ty -> Prop :=
+  | Bool_val_typed b :
+     val_typed (VBool b) TBool
+  | Nat_val_typed n :
+     val_typed (VNat n) TNat.
+
+
+
+
+
+
 (* ========================================================================== *)
 (** ** Extension 3 (moderate) *)
 (* ========================================================================== *)
