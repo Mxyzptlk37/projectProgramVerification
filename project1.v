@@ -487,6 +487,24 @@ with val_typed : val -> ty -> Prop :=
      val_typed (VNat n) TNat.
 
 
+Lemma typed_eval_some  e A v:
+typed StringMap.empty e A -> eval StringMap.empty e = Some v.
+Proof.
+  revert v. induction e; intros.
+  - inv H.
+  -simpl in *.
+   
+
+Admitted.
+
+Theorem typed_implies_some e A v:
+typed StringMap.empty e A -> eval0 e = Some v.
+Proof.
+  intros H.
+  unfold eval0. by apply (typed_eval_some _ A).
+Qed. 
+
+
 
 
 
