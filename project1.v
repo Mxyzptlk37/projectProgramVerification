@@ -557,16 +557,16 @@ Lemma typed_eval_some e A :
   typed StringMap.empty e A -> exists v, eval StringMap.empty e = Some v.
 Proof.
   intros Htyped.
-  destruct (typed_eval_some_gen StringMap.empty StringMap.empty e A
-    env_typed_empty Htyped) as [v [He _]].
+  apply (typed_eval_some_gen StringMap.empty StringMap.empty) in Htyped;
+  [|apply env_typed_empty].
+  destruct Htyped as [v [He _]].
   by exists v.
 Qed.
 
 Theorem typed_implies_some e A:
 typed StringMap.empty e A -> exists v, eval0 e = Some v.
 Proof.
-  intros H.
-  unfold eval0. by apply (typed_eval_some _ A).
+  intros H. by apply (typed_eval_some _ A).
 Qed. 
 
 
