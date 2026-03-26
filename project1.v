@@ -368,7 +368,7 @@ Proof.
   - (* eval_rel -> eval *)
     induction 1; simpl;[done|done|..];
     rewrite IHeval_rel1;
-    by try rewrite IHeval_rel2.
+    by rewrite IHeval_rel2.
   - (* eval -> eval_rel *)
     revert st v.
     induction e; intros; simpl in *.
@@ -500,7 +500,7 @@ Lemma eval_bin_op_typed op v1 v2 A1 A2 B :
 Proof. 
   intros Hop Hv1 Hv2.
   inv Hop; inv Hv1; inv Hv2; simpl;
-  eexists; split; try done; try constructor.
+  eexists; split; try done; constructor.
 Qed.
 
 Lemma env_typed_empty : env_typed StringMap.empty StringMap.empty.
