@@ -167,6 +167,17 @@ and then prove that the property about [eval0] follows as a consequence.
 To state this "helping" theorem, you might need to introduce some auxilary
 definitions. *)
 
+Create HintDb big_step.
+
+
+Global Hint Resolve Val_big_step : big_step.
+Global Hint Resolve Let_big_step : big_step.
+Global Hint Resolve Op_big_step : big_step.
+Global Hint Resolve If_big_step_true : big_step.
+Global Hint Resolve If_big_step_false : big_step. 
+
+Print HintDb big_step.
+
 Lemma eval_subst (x : string) (v : val) (e : expr) :
    forall st, eval (StringMap.insert x v st) e = eval st (subst x v e).
 Proof.
@@ -218,7 +229,7 @@ Proof.
   - (* EVar*)
     rewrite StringMap.lookup_insert.
     destruct (String.eq_dec s0 s) as [->|Hne].
-    + by destruct (String.eq_dec s s).
+    + unfold subst_map. by destruct (String.eq_dec s s).
     + destruct (String.eq_dec s0 s); [done|].
       destruct (StringMap.lookup st s0) eqn:He; simpl; by rewrite He.
   - (* ELet *)
@@ -239,7 +250,8 @@ Lemma subst_subst_map s v st e :
   subst s v (subst_map (StringMap.delete s st) e) = subst_map (StringMap.insert s v st) e.
 Proof.
   revert st.
-  induction e; intros st; simpl;try done;[..|f_equal; auto|f_equal; auto].
+  induction e; intros st; simpl;try done. 
+  (* [..|f_equal; auto|f_equal; auto]. *)
   - (* Evar *)
     rewrite StringMap.lookup_delete.
     destruct (String.eq_dec s0 s) as [->|Hne].
@@ -249,11 +261,13 @@ Proof.
       destruct (String.eq_dec s0 s) as [|]; [done|].
       destruct (StringMap.lookup st s0) eqn:Hlookup; simpl;by destruct (String.eq_dec s0 s).
   - (* ELet *)
-    destruct (String.eq_dec s0 s) as [->|Hne];simpl;
-    [destruct (String.eq_dec s s)|destruct (String.eq_dec s0 s)];try done;
-    f_equal; try apply IHe1; 
-    rewrite StringMap.delete_insert, StringMap.delete_delete;
-    [by destruct (String.eq_dec s s)|by destruct (String.eq_dec s s0)].
+    destruct (String.eq_dec s0 s) as [->|Hne];simpl; rewrite (IHe1 st);
+    rewrite StringMap.delete_delete, StringMap.delete_insert.
+     + destruct (String.eq_dec s s); try done.
+     + destruct (String.eq_dec s s0); try done.
+       by rewrite <-(IHe2 (StringMap.delete s0 st)).
+  -by f_equal.
+  -by f_equal.
 Qed.
 
 Lemma eval_big_step_if st e n :
@@ -268,14 +282,11 @@ Proof.
     + apply He1.
     + rewrite subst_subst_map.
       apply IHe2, H.
+  - destruct (eval st e1) as [n1|] eqn:He1; try done. 
+    destruct (eval st e2) as [n2|] eqn:He2; try done.
+    eapply Op_big_step; [by apply IHe1| by apply IHe2| done].
   - destruct (eval st e1) as [n1|] eqn:He1; [|discriminate].
-    destruct (eval st e2) as [n2|] eqn:He2; [|discriminate].
-    eapply Op_big_step.
-    + by apply IHe1. 
-    + by apply IHe2.  
-    + exact H.
-  - destruct (eval st e1) as [n1|] eqn:He1; [|discriminate].
-    destruct n1 as [n2|] eqn:n1eq ;[|discriminate].
+    destruct n1 as [n2|] eqn:n1eq ;try done.
     destruct n2 eqn:n2eq.
     + eapply If_big_step_true; [by apply IHe1|by apply IHe2].
     + eapply If_big_step_false; [by apply IHe1|by apply IHe3].
@@ -389,12 +400,8 @@ Proof.
       destruct (eval st e1) eqn:He1; [|done].
       destruct v0 as [b|]; [|done].
       destruct b.
-      * apply EvalIfTrue.
-        -- by apply IHe1.
-        -- by apply IHe2. 
-      * apply EvalIfFalse.
-        -- by apply IHe1.
-        -- by apply IHe3.
+      * apply EvalIfTrue ;[by apply IHe1|by apply IHe2].
+      * apply EvalIfFalse;[by apply IHe1|by apply IHe3].
 Qed.
 
 (*no, the implementation below for example gives a problem with recursion to subst *)
@@ -550,7 +557,7 @@ Proof.
     inv Hv1.
     destruct b.
     + by apply IHHtyped2.
-    + by apply IHHtyped3.
+    + by apply IHHtyped3. 
 Qed.
 
 Lemma typed_eval_some e A :
