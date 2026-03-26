@@ -328,13 +328,7 @@ Could we have defined [eval] with variable environments as an inductive relation
   [eval].
 - If your answer is "no", explain what trouble we run into.
 
-Could we have defined [big_step] with substitution as a recursive function
-(i.e., [Fixpoint])?
-
-- If you answer "yes", give the definition and prove that it is equivalent to
-  [big_step].
-- If your answer is "no", explain what trouble we run into. *)
-
+**)
 (* yes, but only for succesful cases. 
 Thus if eval returns none we do not have this in the inductive relation*)
 
@@ -398,8 +392,15 @@ Proof.
         -- by apply IHe1.
         -- by apply IHe3.
 Qed.
+(** Could we have defined [big_step] with substitution as a recursive function
+(i.e., [Fixpoint])?
 
-(*no, the implementation below for example gives a problem with recursion to subst *)
+- If you answer "yes", give the definition and prove that it is equivalent to
+  [big_step].
+- If your answer is "no", explain what trouble we run into. *)
+(*no, the implementation below for example gives a problem with recursion to subst.
+ This is a problem because subst does not nessicairly decrease 
+ and thus rocq does not accept it.*)
 (* 
 Fixpoint big_step_fn (e : expr) : option val :=
   match e with
