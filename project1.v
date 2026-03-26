@@ -169,17 +169,6 @@ and then prove that the property about [eval0] follows as a consequence.
 To state this "helping" theorem, you might need to introduce some auxilary
 definitions. *)
 
-Create HintDb big_step.
-
-
-Global Hint Resolve Val_big_step : big_step.
-Global Hint Resolve Let_big_step : big_step.
-Global Hint Resolve Op_big_step : big_step.
-Global Hint Resolve If_big_step_true : big_step.
-Global Hint Resolve If_big_step_false : big_step. 
-
-Print HintDb big_step.
-
 Lemma eval_subst (x : string) (v : val) (e : expr) :
    forall st, eval (StringMap.insert x v st) e = eval st (subst x v e).
 Proof.
@@ -305,16 +294,12 @@ Proof.
   by apply eval_big_step_if.
 Qed.
 
-Lemma eval_big_step_iff e n : eval StringMap.empty e = Some n <-> big_step e n.
+
+Theorem eval0_big_step_iff e n : eval0 e = Some n <-> big_step e n.
 Proof. 
   split.
   - apply eval_big_step.
   - apply big_step_eval.
-Qed.
-
-Theorem eval0_big_step_iff e n : eval0 e = Some n <-> big_step e n.
-Proof. 
-  apply eval_big_step_iff. 
 Qed.
 
 
@@ -406,7 +391,7 @@ Qed.
   [big_step].
 - If your answer is "no", explain what trouble we run into. *)
 (*no, the implementation below for example gives a problem with recursion to subst.
- This is a problem because subst does not nessicairly decrease 
+ This is a problem because subst does not nessecarily decrease 
  and thus rocq does not accept it.*)
 (* 
 Fixpoint big_step_fn (e : expr) : option val :=
@@ -526,9 +511,9 @@ Proof.
   intros Henv Hv x' A'.
   rewrite StringMap.lookup_insert.
   destruct (String.eq_dec x' x) as [->|Hne].
-  - intros [= <-]. exists v. by rewrite StringMap.lookup_insert, String.eq_dec_eq.
+  - intros [= <-]. exists v. StringMap.map_solver. 
   - intros Hlookup. destruct (Henv x' A' Hlookup) as [v' [Hlookup' Htyped]].
-    exists v'. by rewrite StringMap.lookup_insert, String.eq_dec_neq.
+    exists v'. StringMap.map_solver. 
 Qed.
 
 Lemma typed_eval_some_gen (Gamma : stringmap ty) (st : stringmap val) e A :
@@ -573,7 +558,7 @@ Proof.
   by exists v.
 Qed.
 
-Theorem typed_implies_some e A:
+Theorem typed_eval0_some e A:
 typed StringMap.empty e A -> exists v, eval0 e = Some v.
 Proof.
   intros H. by apply (typed_eval_some _ A).
@@ -671,6 +656,7 @@ Inductive big_step : heap -> expr -> heap -> val -> Prop :=
       NatMap.lookup h' l = Some v ->
       big_step h (ELoad e) h' v
   | Store_big_step h h' h'' e1 e2 l v :
+      NatMap.lookup h l <> None ->
       big_step h  e1 h'  (VLoc l) ->
       big_step h' e2 h'' v ->
       big_step h (EStore e1 e2) (NatMap.insert l v h'') (VLoc l).
@@ -724,7 +710,7 @@ Fixpoint eval (st : stringmap val) (h : heap) (e : expr)
           end
       | _ => None
       end
-  | EStore e1 e2 =>
+  (* | EStore e1 e2 =>
       match eval st h e1 with
       | Some (h', VLoc l) =>
           match eval st h' e2 with
@@ -733,8 +719,22 @@ Fixpoint eval (st : stringmap val) (h : heap) (e : expr)
           end
       | _ => None
       end
-  end.
+  end. *)
  
+  | EStore e1 e2 =>
+      match eval st h e1 with
+      | Some (h', VLoc l) =>
+          match eval st h' e2 with
+          | Some (h'', v) =>
+            match (NatMap.lookup h l) with
+            | Some  v' => Some (NatMap.insert l v h'', VLoc l)
+            | None            => None
+            end
+          | None          => None
+          end
+      | _ => None
+      end
+  end.
 
 Definition eval0 (e : expr) : option (heap * val) :=
   eval StringMap.empty NatMap.empty e.
@@ -762,7 +762,7 @@ Proof.
   - (* EIf *)
     rewrite IHe1.
     destruct (eval st h (subst x v e1)) as [[? []]|]; try done.
-    destruct b; [apply IHe2 | apply IHe3].
+    by destruct b. 
   - (* EAlloc *)
     by rewrite IHe.
   - (* ELoad *)
@@ -788,7 +788,9 @@ Proof.
   - (* ELoad *)
     by rewrite IHbig_step, H0.
   - (* EStore *)
-    by rewrite IHbig_step2.
+    
+    rewrite IHbig_step2.
+    by destruct (NatMap.lookup h l).
 Qed.
 
 Fixpoint subst_map (vs : stringmap val) (e : expr) : expr :=
@@ -863,7 +865,9 @@ Lemma eval_big_step_if  h e h' v :
   big_step h (subst_map st e) h' v.
 Proof.
   revert h h' v.
-  induction e; intros h h'; simpl in *;intros.
+  induction e; intros h h'; 
+  simpl in * ;
+  intros.
   - (* EVar *)
     destruct (StringMap.lookup st s) eqn:Hst; [|done]. inv H.
     apply Val_big_step.
@@ -898,8 +902,10 @@ Proof.
   - (* EStore *)
     destruct (eval st h e1) as [[h1 []]|] eqn:He1; try done.
     destruct (eval st h1 e2) as [[h2 v2]|] eqn:He2; [|done].
-    simplify_eq.
-    eapply Store_big_step; [by apply IHe1|by apply IHe2].
+    destruct (NatMap.lookup h n) eqn:Hhn.
+    +simplify_eq.
+     eapply Store_big_step; [congruence | by apply IHe1|by apply IHe2].
+    +discriminate.
 Qed.
  
 Lemma eval_big_step h e h' v :
@@ -908,19 +914,14 @@ Proof.
   intros H. rewrite <-(subst_map_empty e). by apply eval_big_step_if.
 Qed.
 
-Lemma eval_big_step_iff h e h' v :
-  eval StringMap.empty h e = Some (h', v) <-> big_step h e h' v.
-Proof.
-  split.
-  - apply eval_big_step.
-  - apply big_step_eval.
-Qed.
  
 
 Theorem eval0_big_step_iff e h v :
   eval0 e = Some (h, v) <-> big_step NatMap.empty e h v.
 Proof.
-  apply eval_big_step_iff.
+  split.
+  - apply eval_big_step.
+  - apply big_step_eval.
 Qed.
 
 End ref.
