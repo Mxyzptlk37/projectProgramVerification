@@ -935,10 +935,10 @@ Instead we could define [eval_fuel : stringmap val -> nat -> expr -> result],
 where the [nat] gives a so called "fuel" that ensures that the number of steps
 is bounded. The return type [result] is defined as follows: *)
 
-Inductive result :=
+(**Inductive result :=
   | OutOfFuel : result
   | Stuck : result
-  | Terminates : val -> result.
+  | Terminates : val -> result.**)
 
 (** This function executes the expression, and returns [OutOfFuel] if the [nat]
 was not big enough. It returns [Stuck] if there is an error (say, [true + 10]),
