@@ -1,0 +1,29 @@
+\documentclass{article}
+
+\usepackage[english]{babel}      % Sets document language to English
+\usepackage{graphicx}            % Required for inserting images
+\usepackage[hidelinks]{hyperref} % Makes links in document clickable and adds
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{tikz-cd}
+\usepackage{bussproofs}
+\usepackage{cleveref}
+
+                                 % the \href{}{} command to create hyperlinks
+\newcommand{\morp}[3]{${#1}:{#2}\rightarrow{#3}$}
+\newcommand{\nil}{\text{nil}}
+\newcommand{\cons}{\text{cons}}
+\newcommand{\ide}[1]{\mathrm{id}_{#1}}
+\newcommand{\append}{\mathrm{app}_a}
+\newtheorem{theorem}{Theorem}[section]      
+\newtheorem{corollary}[theorem]{Corollary}   
+\newtheorem{lemma}[theorem]{Lemma}           
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition} 
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+\begin{document}
+\input{chapters/reportStd.tex}
+\input{chapters/appendix.tex}
+\end{document}
