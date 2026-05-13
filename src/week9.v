@@ -117,67 +117,91 @@ Import NatMap.
 Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | Val_big_step h v :
      big_step (EVal v) h (succes v) h
+  (* | *)
   | Lam_big_step h y e :
      big_step (ELam y e) h (succes(VLam y e)) h
+  (* todo error case *)
   | Rec_big_step h f y e :
      big_step (ERec f y e) h (succes(VRec f y e)) h
+  (* todo error case *)
   | App_big_step h1 h2 h3 h4 y e1 e1' e2 v2 v :
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (succes(VLam y e1')) h3 ->
      big_step (subst y v2 e1') h3 (succes v) h4 ->
      big_step (EApp e1 e2) h1 (succes v) h4
+  (* todo error case *)
   | AppRec_big_step h1 h2 h3 h4 f y e1 e1' e2 v2 v :
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (succes(VRec f y e1')) h3 ->
-     big_step (subst y v2 (subst f (VRec f y e1') e1')) h3 v h4 ->
-     big_step (EApp e1 e2) h1 v h4
+     big_step (subst y v2 (subst f (VRec f y e1') e1')) h3 (succes v) h4 ->
+     big_step (EApp e1 e2) h1 (succes v) h4
+  (* todo error case *)
   | Op_big_step h1 h2 h3 e1 e2 op v1 v2 v :
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (succes v1) h3 ->
      eval_bin_op op v1 v2 = Some v ->
      big_step (EOp op e1 e2) h1 (succes v) h3
+  (* todo error case *)
   | Pair_big_step h1 h2 h3 e1 e2 v1 v2 :
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (succes v1) h3 ->
      big_step (EPair e1 e2) h1 (succes (VPair v1 v2)) h3
+  (* todo error case *)
   | Fst_big_step h1 h2 e v1 v2 :
      big_step e h1 (succes (VPair v1 v2)) h2 ->
      big_step (EFst e) h1 (succes v1) h2
+  (* todo error case *)
   | Snd_big_step h1 h2 e v1 v2 :
      big_step e h1 (succes(VPair v1 v2)) h2 ->
      big_step (ESnd e) h1 (succes v2) h2
+  (* todo error case *)
   | If_big_step_true h1 h2 h3 e1 e2 e3 v :
      big_step e1 h1 (succes (VBool true)) h2 ->
-     big_step e2 h2 v h3 ->
-     big_step (EIf e1 e2 e3) h1 v h3
+     big_step e2 h2 (succes v) h3 ->
+     big_step (EIf e1 e2 e3) h1 (succes v) h3
   | If_big_step_false h1 h2 h3 e1 e2 e3 v :
      big_step e1 h1 (succes (VBool false)) h2 ->
-     big_step e3 h2 v h3 ->
-     big_step (EIf e1 e2 e3) h1 v h3
+     big_step e3 h2 (succes v) h3 ->
+     big_step (EIf e1 e2 e3) h1 (succes v) h3
+  (* todo error case *)
   | Seq_big_step h1 h2 h3 e1 e2 v1 v2 :
-     big_step e1 h1 v1 h2 ->
-     big_step e2 h2 v2 h3 ->
-     big_step (ESeq e1 e2) h1 v2 h3
-  (**| Alloc_big_step h1 h2 e v :
-     big_step e h1 v h2 ->
+     big_step e1 h1 (succes v1) h2 ->
+     big_step e2 h2 (succes v2) h3 ->
+     big_step (ESeq e1 e2) h1 (succes v2) h3
+  (* todo error case *)
+  | Alloc_big_step h1 h2 e v :
+     big_step e h1 (succes v) h2 ->
      (** We use [fresh] to pick an unused location *)
-     big_step (EAlloc e) h1 (succes(VLoc (fresh h2))) (insert (fresh h2) v h2)**)
+     big_step (EAlloc e) h1 (succes (VLoc (fresh h2))) (insert (fresh h2) v h2)
+  (* todo error case *)
   | Load_big_step h1 h2 e l v :
      big_step e h1 (succes(VLoc l)) h2 ->
      lookup h2 l = Some v ->
      big_step (ELoad e) h1 (succes v) h2
-  (* | Store_big_step h1 h2 h3 e1 e2 l v :
-     big_step e2 h1 v h2 ->
+  (* todo error case *)
+  | Store_big_step h1 h2 h3 e1 e2 l v :
+     big_step e2 h1 (succes v) h2 ->
      big_step e1 h2 (succes (VLoc l)) h3 ->
      lookup h3 l <> None ->
      (** Make sure that we only assign to locations that actually exist! *)
-     big_step (EStore e1 e2) h1 (succes (VLoc l)) (insert l v h3) *)
+     big_step (EStore e1 e2) h1 (succes (VLoc l)) (insert l v h3)
+  (* todo error case *)
   | Free_big_step h1 h2 e l v :
      big_step e h1 (succes (VLoc l)) h2 ->
      lookup h2 l = Some v ->
      (** Make sure that we only free locations that actually exist! *)
-     big_step (EFree e) h1 (succes v) (delete l h2).
-
+     big_step (EFree e) h1 (succes v) (delete l h2)
+  (* todo error case *)
+  | Throw_big_step h1 h2 e v :
+    big_step e h1 (succes v) h2 ->
+    big_step (EThrow e) h1 (error v) h2
+  | TryCatch_succes_big_step h1 h2 e1 e2 v:
+    big_step e1 h1 (succes v) h2 ->
+    big_step (ETryCatch e1 e2) h1 (succes v) h2
+  | TryCatch_error_big_step h1 h2 e1 e2 v:
+    big_step e1 h1 (error v) h2 ->
+    big_step (EApp e2 (EVal v)) h1 (succes v) h2->
+    big_step (ETryCatch e1 e2) h1 (succes v) h2.
 
 (* ########################################################################## *)
 (** * Hoare triples/weakest preconditions *)
