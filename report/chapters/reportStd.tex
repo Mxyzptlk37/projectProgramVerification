@@ -6,7 +6,11 @@
 
 
 \section{Design Decisions}
-We decided to change the result of big_step to res standing for result instead of value.
+We decided to change the result of $big\_step$ to $res$ standing for result instead of $val$.
 This is defined as either a success value or an error value. 
-Thus, our big_step results in a success with a successful execution of a program and an error in case this is not caught in the program.
+Thus, our $big\_step$ results in a success with a successful execution of a program and an error in case this is not caught in the program.
 This makes sense to us because otherwise you would get exceptions that never terminate and are never shown to the user.
+
+In the case that an function argument is an error we return the error instead of aplying the function.
+This makes sense to us as we do not know if the functions would give an reasonable result on the error argument.
+Unfortunatly this does have the concuquence that some thing like $Eapp 3 (throw 7)$ would evaluate in $big\_step$ to 7.
