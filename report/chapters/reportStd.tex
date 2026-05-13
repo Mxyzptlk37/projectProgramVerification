@@ -1,0 +1,12 @@
+
+
+
+
+
+
+
+\section{Design Decisions}
+We decided to change the result of big_step to res standing for result instead of value.
+This is defined as either a success value or an error value. 
+Thus, our big_step results in a success with a successful execution of a program and an error in case this is not caught in the program.
+This makes sense to us because otherwise you would get exceptions that never terminate and are never shown to the user.
