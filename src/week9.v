@@ -117,18 +117,19 @@ Import NatMap.
 Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | Val_big_step h v :
      big_step (EVal v) h (succes v) h
-  (* | *)
   | Lam_big_step h y e :
      big_step (ELam y e) h (succes(VLam y e)) h
-  (* todo error case *)
   | Rec_big_step h f y e :
      big_step (ERec f y e) h (succes(VRec f y e)) h
-  (* todo error case *)
   | App_big_step h1 h2 h3 h4 y e1 e1' e2 v2 v :
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (succes(VLam y e1')) h3 ->
      big_step (subst y v2 e1') h3 (succes v) h4 ->
      big_step (EApp e1 e2) h1 (succes v) h4
+  | App_error_big_step1 h1 h2 h4 e1 e2 v2 v :
+     big_step e2 h1 (error v2) h2 ->
+     big_step (EApp e1 e2) h1 (error v) h4
+    
   (* todo error case *)
   | AppRec_big_step h1 h2 h3 h4 f y e1 e1' e2 v2 v :
      big_step e2 h1 (succes v2) h2 ->
@@ -195,6 +196,7 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | Throw_big_step h1 h2 e v :
     big_step e h1 (succes v) h2 ->
     big_step (EThrow e) h1 (error v) h2
+  (* todo error case *)
   | TryCatch_succes_big_step h1 h2 e1 e2 v:
     big_step e1 h1 (succes v) h2 ->
     big_step (ETryCatch e1 e2) h1 (succes v) h2
