@@ -175,7 +175,7 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e3 h2 (succes v) h3 ->
      big_step (EIf e1 e2 e3) h1 (succes v) h3
   (* todo error case *)
-  | Seq_big_step h1 h2 h3 e1 e2 v1 v2 :
+  | Seq_big_step h1 h2 h3 e1 e2 v1 r :
      big_step e1 h1 (succes v1) h2 ->
      big_step e2 h2 r h3 ->
      big_step (ESeq e1 e2) h1 r h3
