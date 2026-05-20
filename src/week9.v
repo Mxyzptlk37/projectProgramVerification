@@ -217,6 +217,9 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | Throw_big_step h1 h2 e v :
     big_step e h1 (succes v) h2 ->
     big_step (EThrow e) h1 (error v) h2
+  | Throw_error_big_step h1 h2 e v :
+    big_step e h1 (error v) h2 ->
+    big_step (EThrow e) h1 (error v) h2
   | TryCatch_succes_big_step h1 h2 e1 e2 v:
     big_step e1 h1 (succes v) h2 ->
     big_step (ETryCatch e1 e2) h1 (succes v) h2
