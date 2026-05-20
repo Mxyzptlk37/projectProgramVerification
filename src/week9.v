@@ -147,15 +147,25 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (succes v1) h3 ->
      big_step (EPair e1 e2) h1 (succes (VPair v1 v2)) h3
-  (* todo error case *)
+  | Pair_error_bigstep1 h1 h2 h3 e1 e2 v:
+     big_step e2 h1 (error v) h2->
+     big_step (EPair e1 e2) h1 (error v) h3
+  | Pair_error_bigstep2 h1 h2 h3 e1 e2 v1 v2:
+     big_step e2 h1 (succes v2) h2 ->
+     big_step e1 h2 (error v1) h3 ->
+     big_step (EPair e1 e2) h1 (error v1) h3
   | Fst_big_step h1 h2 e v1 v2 :
      big_step e h1 (succes (VPair v1 v2)) h2 ->
      big_step (EFst e) h1 (succes v1) h2
-  (* todo error case *)
+  | Fst_error_big_step h1 h2 e v :
+     big_step e h1 (error v) h2 ->
+     big_step (EFst e) h1 (error v) h2
   | Snd_big_step h1 h2 e v1 v2 :
      big_step e h1 (succes(VPair v1 v2)) h2 ->
      big_step (ESnd e) h1 (succes v2) h2
-  (* todo error case *)
+  | Snd_error_big_step h1 h2 e v :
+     big_step e h1 (error v) h2 ->
+     big_step (ESnd e) h1 (error v) h2
   | If_big_step_true h1 h2 h3 e1 e2 e3 v :
      big_step e1 h1 (succes (VBool true)) h2 ->
      big_step e2 h2 (succes v) h3 ->
@@ -167,9 +177,11 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   (* todo error case *)
   | Seq_big_step h1 h2 h3 e1 e2 v1 v2 :
      big_step e1 h1 (succes v1) h2 ->
-     big_step e2 h2 (succes v2) h3 ->
-     big_step (ESeq e1 e2) h1 (succes v2) h3
-  (* todo error case *)
+     big_step e2 h2 r h3 ->
+     big_step (ESeq e1 e2) h1 r h3
+   | Seq_error_big_step h1 h2 e1 e2 v :
+     big_step e1 h1 (error v) h2 ->
+     big_step (ESeq e1 e2) h1 (error v) h2
   | Alloc_big_step h1 h2 e v :
      big_step e h1 (succes v) h2 ->
      (** We use [fresh] to pick an unused location *)
