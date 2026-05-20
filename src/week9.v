@@ -171,10 +171,10 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | If_error_big_step h1 h2 v e1 e2 e3:
      big_step e1 h1 (error v) h2 -> 
      big_step (EIf e1 e2 e3) h1 (error v) h2 
-  | Seq_big_step h1 h2 h3 e1 e2 v1 v2 :
+  | Seq_big_step h1 h2 h3 e1 e2 v1 r :
      big_step e1 h1 (succes v1) h2 ->
-     big_step e2 h2 (succes v2) h3 ->
-     big_step (ESeq e1 e2) h1 (succes v2) h3
+     big_step e2 h2 r h3 ->
+     big_step (ESeq e1 e2) h1 r h3
   | Alloc_big_step h1 h2 e v :
      big_step e h1 (succes v) h2 ->
      (** We use [fresh] to pick an unused location *)
