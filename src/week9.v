@@ -175,7 +175,7 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e1 h1 (succes v1) h2 ->
      big_step e2 h2 r h3 ->
      big_step (ESeq e1 e2) h1 r h3
-  | Seq_error_big_step h1 h2 h3 e1 e2 v  :
+   | Seq_error_big_step h1 h2 h3 e1 e2 v  :
      big_step e1 h1 (error v) h2 ->
      big_step (ESeq e1 e2) h1 (error v) h3
   | Alloc_big_step h1 h2 e v :
@@ -231,26 +231,35 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
     big_step (EApp e2 (EVal v1)) h1 (succes v2) h2->
     big_step (ETryCatch e1 e2) h1 (succes v2) h2.
 
-(*tests*)
-Lemma test1:
-  big_step (ETryCatch (EOp EqOp (EVal (VNat 10)) (EVal (VNat 10))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool true)) NatMap.empty .
-  repeat econstructor.
-Qed.
-
-Lemma test2:
-  big_step (ETryCatch (EThrow (EVal (VNat 8))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool false)) NatMap.empty.
-  apply (TryCatch_error_big_step _ _ _ _ (VNat 8) _).
-  -eauto using big_step.
-  -repeat econstructor.
-Qed.
-
+  Definition ELet x e1 e2  := (EApp (ELam x e2) e1).
 
 Create HintDb my_hints.
 Global Hint Constructors big_step : my_hints.
 Global Hint Extern 0 (big_step (subst _ _ _) _ _ _ ) =>
    (simpl; rewrite ?String.eq_dec_eq, ?String.eq_dec_neq) : my_hints.
 
+(*tests*)
+Lemma test1:
+  big_step (ETryCatch (EOp EqOp (EVal (VNat 10)) (EVal (VNat 10))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool true)) NatMap.empty .
+Proof.
+  repeat econstructor.
+Qed.
 
+Lemma test2:
+  big_step (ETryCatch (EThrow (EVal (VNat 8))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool false)) NatMap.empty.
+Proof.
+  apply (TryCatch_error_big_step _ _ _ _ (VNat 8) _).
+  -eauto using big_step.
+  -repeat econstructor.
+Qed.
+
+Lemma test3:
+  big_step (ETryCatch (EOp AddOp (EVal (VNat 10)) (EThrow (EVal (VNat 8)))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool false)) NatMap.empty.
+Proof.
+  apply (TryCatch_error_big_step _ _ _ _ (VNat 8) _).
+  -eauto using big_step.
+  -repeat econstructor.
+Qed.
 
 Lemma test4 : big_step  
   (ETryCatch 
@@ -286,6 +295,27 @@ Lemma test7 : big_step
     h2) NatMap.empty (succes (VBool true)) NatMap.empty.
 Proof. eapply TryCatch_succes_big_step. eapply TryCatch_error_big_step; eauto with my_hints.
 Qed.
+
+Lemma test8:
+  big_step (ELet "l" (EAlloc (EVal (VNat 0))) (ETryCatch (ESeq (EStore (EVar "l") (EVal (VNat 10))) (EThrow (EVal (VNat 8)))) (ESeq (ELam "e" (EVar "e")) (ELoad (EVar "l"))))) NatMap.empty (succes (VNat 10)) (NatMap.singleton 0 (VNat 10)).
+Proof.
+  unfold ELet. repeat econstructor.
+  -map_solver.
+  - admit.
+Admitted.
+
+
+Lemma test9:
+  big_step (ETryCatch (ETryCatch (EThrow (EVal (VNat 2))) (ELam "e" (EThrow (EOp AddOp (EVar "e") (EVal (VNat 3)))))) (ELam "e" (EVar "e")) )  NatMap.empty (succes (VNat 5)) NatMap.empty.
+Proof.
+  apply (TryCatch_error_big_step _ _ _ _ (VNat 5) _).
+  -admit.
+Admitted.
+  
+
+
+
+
 (* ########################################################################## *)
 (** * Hoare triples/weakest preconditions *)
 (* ########################################################################## *)
@@ -720,7 +750,7 @@ Qed.
 (** Our language does not have let-expressions as a built-in. We define those
 in terms of lambdas. *)
 
-Notation ELet x e1 e2  := (EApp (ELam x e2) e1).
+
 
 (** You should derive the WP and Hoare rule for let expressions [Let_wp] and
 [Let_hoare]. In these proofs, it will come in handy to use the version
