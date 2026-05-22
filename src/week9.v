@@ -175,6 +175,9 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e1 h1 (succes v1) h2 ->
      big_step e2 h2 r h3 ->
      big_step (ESeq e1 e2) h1 r h3
+  | Seq_error_big_step h1 h2 h3 e1 e2 v  :
+     big_step e1 h1 (error v) h2 ->
+     big_step (ESeq e1 e2) h1 (error v) h3
   | Alloc_big_step h1 h2 e v :
      big_step e h1 (succes v) h2 ->
      (** We use [fresh] to pick an unused location *)
@@ -223,11 +226,52 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | TryCatch_succes_big_step h1 h2 e1 e2 v:
     big_step e1 h1 (succes v) h2 ->
     big_step (ETryCatch e1 e2) h1 (succes v) h2
-  | TryCatch_error_big_step h1 h2 e1 e2 v:
-    big_step e1 h1 (error v) h2 ->
-    big_step (EApp e2 (EVal v)) h1 (succes v) h2->
+  | TryCatch_error_big_step h1 h2 e1 e2 v1 v:
+    big_step e1 h1 (error v1) h2 ->
+    big_step (EApp e2 (EVal v1)) h1 (succes v) h2->
     big_step (ETryCatch e1 e2) h1 (succes v) h2.
 
+Create HintDb my_hints.
+Global Hint Constructors big_step : my_hints.
+Global Hint Extern 0 (big_step (subst _ _ _) _ _ _ ) =>
+   (simpl; rewrite ?String.eq_dec_eq, ?String.eq_dec_neq) : my_hints.
+
+
+
+Lemma test4 : big_step  
+  (ETryCatch 
+  (EOp AddOp (EThrow (EVal (VNat 8))) (EThrow (EVal (VNat 2))))
+  (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))
+  ) NatMap.empty (succes (VBool true)) NatMap.empty.
+  Proof.
+    (* repeat econstructor. *)
+    apply (TryCatch_error_big_step _ _ _  _ (VNat 2) _  ); eauto with my_hints.
+  Qed.
+
+Lemma test5 : big_step
+  (ETryCatch
+    (EThrow (EThrow (EVal (VNat 2)))) 
+  (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))
+  ) NatMap.empty 
+  (succes (VBool true)) NatMap.empty.
+  Proof.
+    eapply TryCatch_error_big_step; eauto with my_hints.
+  Qed.
+Definition h1 : expr := (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 8)))).
+Definition h2 : expr := (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 3)))).
+Lemma test6 : big_step
+  (ETryCatch 
+    (ETryCatch (ESeq (EThrow (EVal (VNat 8 ))) (ELam "x" (EVar "x"))) h1)
+    h2) NatMap.empty (succes (VBool true)) NatMap.empty.
+Proof. eapply TryCatch_succes_big_step. eapply TryCatch_error_big_step; eauto with my_hints.
+Qed.
+
+Lemma test7 : big_step
+  (ETryCatch 
+    (ETryCatch (EThrow (EVal (VNat 8 ))) h1)
+    h2) NatMap.empty (succes (VBool true)) NatMap.empty.
+Proof. eapply TryCatch_succes_big_step. eapply TryCatch_error_big_step; eauto with my_hints.
+Qed.
 (* ########################################################################## *)
 (** * Hoare triples/weakest preconditions *)
 (* ########################################################################## *)
