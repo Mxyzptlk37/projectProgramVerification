@@ -226,10 +226,24 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | TryCatch_succes_big_step h1 h2 e1 e2 v:
     big_step e1 h1 (succes v) h2 ->
     big_step (ETryCatch e1 e2) h1 (succes v) h2
-  | TryCatch_error_big_step h1 h2 e1 e2 v1 v:
+  | TryCatch_error_big_step h1 h2 e1 e2 v1 v2:
     big_step e1 h1 (error v1) h2 ->
-    big_step (EApp e2 (EVal v1)) h1 (succes v) h2->
-    big_step (ETryCatch e1 e2) h1 (succes v) h2.
+    big_step (EApp e2 (EVal v1)) h1 (succes v2) h2->
+    big_step (ETryCatch e1 e2) h1 (succes v2) h2.
+
+(*tests*)
+Lemma test1:
+  big_step (ETryCatch (EOp EqOp (EVal (VNat 10)) (EVal (VNat 10))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool true)) NatMap.empty .
+  repeat econstructor.
+Qed.
+
+Lemma test2:
+  big_step (ETryCatch (EThrow (EVal (VNat 8))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool false)) NatMap.empty.
+  apply (TryCatch_error_big_step _ _ _ _ (VNat 8) _).
+  -eauto using big_step.
+  -repeat econstructor.
+Qed.
+
 
 Create HintDb my_hints.
 Global Hint Constructors big_step : my_hints.
