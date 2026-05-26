@@ -42,7 +42,6 @@ Inductive bin_op :=
   | LtOp
   | EqOp.
 
-
 Inductive expr :=
   | EVar : string -> expr
   | ELam : string -> expr -> expr
@@ -85,6 +84,7 @@ Fixpoint subst (x : string) (w : val) (e : expr) : expr :=
   | EApp e1 e2 => EApp (subst x w e1) (subst x w e2)
   | EOp op e1 e2 => EOp op (subst x w e1) (subst x w e2)
   | EPair e1 e2 => EPair (subst x w e1) (subst x w e2)
+
   | EFst e => EFst (subst x w e)
   | ESnd e => ESnd (subst x w e)
   | EIf e1 e2 e3 => EIf (subst x w e1) (subst x w e2) (subst x w e3)
@@ -226,10 +226,10 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | TryCatch_succes_big_step h1 h2 e1 e2 v:
     big_step e1 h1 (succes v) h2 ->
     big_step (ETryCatch e1 e2) h1 (succes v) h2
-  | TryCatch_error_big_step h1 h2 e1 e2 v1 v2:
+  | TryCatch_error_big_step h1 h2 h3 e1 e2 v1 r:
     big_step e1 h1 (error v1) h2 ->
-    big_step (EApp e2 (EVal v1)) h1 (succes v2) h2->
-    big_step (ETryCatch e1 e2) h1 (succes v2) h2.
+    big_step (EApp e2 (EVal v1)) h2 r h3->
+    big_step (ETryCatch e1 e2) h1 r h3.
 
   Definition ELet x e1 e2  := (EApp (ELam x e2) e1).
 
@@ -242,23 +242,19 @@ Global Hint Extern 0 (big_step (subst _ _ _) _ _ _ ) =>
 Lemma test1:
   big_step (ETryCatch (EOp EqOp (EVal (VNat 10)) (EVal (VNat 10))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool true)) NatMap.empty .
 Proof.
-  repeat econstructor.
+  eauto with my_hints.
 Qed.
 
 Lemma test2:
   big_step (ETryCatch (EThrow (EVal (VNat 8))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool false)) NatMap.empty.
 Proof.
-  apply (TryCatch_error_big_step _ _ _ _ (VNat 8) _).
-  -eauto using big_step.
-  -repeat econstructor.
+  apply (TryCatch_error_big_step _ NatMap.empty _ _ _ (VNat 8) _);eauto with my_hints.
 Qed.
 
 Lemma test3:
   big_step (ETryCatch (EOp AddOp (EVal (VNat 10)) (EThrow (EVal (VNat 8)))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool false)) NatMap.empty.
 Proof.
-  apply (TryCatch_error_big_step _ _ _ _ (VNat 8) _).
-  -eauto using big_step.
-  -repeat econstructor.
+  apply (TryCatch_error_big_step _ NatMap.empty _ _ _ (VNat 8) _);eauto with my_hints.
 Qed.
 
 Lemma test4 : big_step  
@@ -268,7 +264,7 @@ Lemma test4 : big_step
   ) NatMap.empty (succes (VBool true)) NatMap.empty.
   Proof.
     (* repeat econstructor. *)
-    apply (TryCatch_error_big_step _ _ _  _ (VNat 2) _  ); eauto with my_hints.
+    apply (TryCatch_error_big_step _ NatMap.empty _ _  _ (VNat 2) _  ); eauto with my_hints.
   Qed.
 
 Lemma test5 : big_step
@@ -299,18 +295,33 @@ Qed.
 Lemma test8:
   big_step (ELet "l" (EAlloc (EVal (VNat 0))) (ETryCatch (ESeq (EStore (EVar "l") (EVal (VNat 10))) (EThrow (EVal (VNat 8)))) (ESeq (ELam "e" (EVar "e")) (ELoad (EVar "l"))))) NatMap.empty (succes (VNat 10)) (NatMap.singleton 0 (VNat 10)).
 Proof.
-  unfold ELet. repeat econstructor.
-  -map_solver.
-  - admit.
+  unfold ELet. eapply App_big_step.
+  -eauto with my_hints.
+  -eapply Lam_big_step.
+  -simpl. eapply TryCatch_error_big_step.
+    +eapply Seq_big_step.
+      *eapply Store_big_step.
+        -- eauto with my_hints.
+        --eauto with my_hints.
+        -- map_solver. 
+      *eauto with my_hints.
+    +eapply App_big_step.
+      *eauto with my_hints.
+      *eapply Seq_big_step.
+        --eauto with my_hints.
+        -- eapply Load_big_step.
+          ++ eauto with my_hints.
+          ++ unfold fresh. simpl. rewrite lookup_insert. simpl. admit.
+      * admit.
 Admitted.
 
 
 Lemma test9:
   big_step (ETryCatch (ETryCatch (EThrow (EVal (VNat 2))) (ELam "e" (EThrow (EOp AddOp (EVar "e") (EVal (VNat 3)))))) (ELam "e" (EVar "e")) )  NatMap.empty (succes (VNat 5)) NatMap.empty.
 Proof.
-  apply (TryCatch_error_big_step _ _ _ _ (VNat 5) _).
-  -admit.
-Admitted.
+  apply (TryCatch_error_big_step _ NatMap.empty _ _ _ (VNat 5) _);eauto with my_hints.
+  eapply TryCatch_error_big_step;eauto with my_hints.
+Qed.
   
 
 
