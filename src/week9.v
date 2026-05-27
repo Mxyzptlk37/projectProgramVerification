@@ -376,9 +376,17 @@ Definition wp (e : expr) (Phi EPhi: val -> sepProp)  : sepProp := fun h =>
 
 Lemma Val_wp Phi EPhi v :
   Phi v |~ wp (EVal v) Phi EPhi.
+Proof.
+  unfold sepEntails, wp. intros h1 H h2.
+  exists v. exists h1. split; [done|..]. left.
+  econstructor;[..|done]. repeat econstructor.
+Qed.
 
 Lemma Throw_wp Phi EPhi e : (* Primitive rule *)
   wp e EPhi EPhi |~ wp (EThrow e) Phi EPhi.
+Proof.
+  unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[H3 | H3]).
+  exists v. exists h3. split; [done|..]. 
 
 Lemma Throw_Val_wp Phi EPhi v : (* Can be derived from [Val_wp] and [Throw_wp] *)
   EPhi v |~ wp (EThrow (EVal v)) Phi EPhi.
