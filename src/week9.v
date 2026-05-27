@@ -298,28 +298,24 @@ Proof.  eapply TryCatch_error_big_step.
 Qed.
 
 Lemma test8:
-  big_step (ELet "l" (EAlloc (EVal (VNat 0))) (ETryCatch (ESeq (EStore (EVar "l") (EVal (VNat 10))) (EThrow (EVal (VNat 8)))) (ESeq (ELam "e" (EVar "e")) (ELoad (EVar "l"))))) NatMap.empty (succes (VNat 10)) (NatMap.singleton 0 (VNat 10)).
+  big_step 
+  (ELet "l" (EAlloc (EVal (VNat 0))) 
+  (ESeq (ETryCatch 
+    (ESeq (EStore (EVar "l") (EVal (VNat 10))) (EThrow (EVal (VNat 8)))) (ELam "e" (EVar "e")) )
+  (ELoad (EVar "l")))) NatMap.empty (succes (VNat 10)) (NatMap.singleton 0 (VNat 10)).
 Proof.
   unfold ELet. eapply App_big_step.
   -eauto with my_hints.
   -eapply Lam_big_step.
-  -simpl. eapply TryCatch_error_big_step.
-    +eapply Seq_big_step.
-      *eapply Store_big_step.
-        -- eauto with my_hints.
-        --eauto with my_hints.
-        -- map_solver. 
-      *eauto with my_hints.
-    +eapply App_big_step.
-      *eauto with my_hints.
-      *eapply Seq_big_step.
-        --eauto with my_hints.
-        -- eapply Load_big_step.
-          ++ eauto with my_hints.
-          ++ unfold fresh. simpl. rewrite lookup_insert. simpl. admit.
-      * admit.
-Admitted.
-
+  -simpl. eapply Seq_big_step. 
+  + eapply TryCatch_error_big_step.
+   *eapply Seq_big_step; eauto with my_hints. eapply Store_big_step.
+    -- eauto with my_hints.
+    -- eauto with my_hints.
+    --map_solver.
+    * eauto with my_hints.
+  + eauto with my_hints.
+Qed.
 
 Lemma test9:
   big_step (ETryCatch (ETryCatch (EThrow (EVal (VNat 2))) (ELam "e" (EThrow (EOp AddOp (EVar "e") (EVal (VNat 3)))))) (ELam "e" (EVar "e")) )  NatMap.empty (succes (VNat 5)) NatMap.empty.
@@ -364,12 +360,15 @@ quantification). Hoare triples are then defined using entailment as
 triples via weakest preconditions is the same as the direct-style semantics
 that we have given in the lecture notes. *)
 
-Definition wp (e : expr) (Phi : val -> sepProp) : sepProp := fun h =>
+Definition wp (e : expr) (Phi EPhi : val -> sepProp) : sepProp := fun h =>
   forall hf, disjoint h hf ->
     exists vret h',
-      disjoint h' hf /\
-      big_step e (union h hf) vret (union h' hf) /\
-      Phi vret h'.
+      disjoint h' hf /\(
+      ((big_step e (union h hf) (succes vret) (union h' hf) /\
+      Phi vret h') )
+      \/
+      ((big_step e (union h hf) (error vret) (union h' hf) /\
+      EPhi vret h'))).
 
 Definition hoare (P : sepProp) (e : expr) (Phi : val -> sepProp) : Prop :=
   P |~ wp e Phi.
