@@ -271,20 +271,25 @@ Lemma test5 : big_step
   Proof.
     eapply TryCatch_error_big_step; eauto with my_hints.
   Qed.
-Definition h1 : expr := (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 8)))).
+Definition h1 : expr := (ELam "e"  (EVal (VLam "x" (EVal (VBool true))))).
 Definition h2 : expr := (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 3)))).
+Definition x1 :expr := (EVal (VNat 8)).
 Lemma test6 : big_step
   (ETryCatch 
-    (ETryCatch (ESeq (EThrow (EVal (VNat 8 ))) (ELam "x" (EVar "x"))) h1)
+    (EApp (ETryCatch (ESeq (EThrow (EVal (VNat 8 ))) (ELam "x" (EVar "x"))) h1) x1)
     h2) NatMap.empty (succes (VBool true)) NatMap.empty.
-Proof. eapply TryCatch_succes_big_step. eapply TryCatch_error_big_step; eauto with my_hints.
+Proof. eapply TryCatch_succes_big_step. eapply App_big_step; [eauto with my_hints | eapply TryCatch_error_big_step; simpl; eauto with my_hints | eauto with my_hints ]
+  . 
 Qed.
 
 Lemma test7 : big_step
   (ETryCatch 
-    (ETryCatch (EThrow (EVal (VNat 8 ))) h1)
-    h2) NatMap.empty (succes (VBool true)) NatMap.empty.
-Proof. eapply TryCatch_succes_big_step. eapply TryCatch_error_big_step; eauto with my_hints.
+    (EApp (ETryCatch (ELam "x" (EThrow (EVar "x" ))) h1) x1)
+    h2) NatMap.empty (succes (VBool false)) NatMap.empty.
+Proof.  eapply TryCatch_error_big_step.
+  - eapply App_big_step  ; eauto with my_hints.
+  -unfold h2.
+    +eauto with my_hints.
 Qed.
 (* ########################################################################## *)
 (** * Hoare triples/weakest preconditions *)
