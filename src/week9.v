@@ -279,6 +279,7 @@ Lemma test5 : big_step
 Definition h1 : expr := (ELam "e"  (EVal (VLam "x" (EVal (VBool true))))).
 Definition h2 : expr := (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 3)))).
 Definition x1 :expr := (EVal (VNat 8)).
+
 Lemma test6 : big_step
   (ETryCatch 
     (EApp (ETryCatch (ESeq (EThrow (EVal (VNat 8 ))) (ELam "x" (EVar "x"))) h1) x1)
@@ -364,12 +365,28 @@ quantification). Hoare triples are then defined using entailment as
 triples via weakest preconditions is the same as the direct-style semantics
 that we have given in the lecture notes. *)
 
-Definition wp (e : expr) (Phi : val -> sepProp) : sepProp := fun h =>
+Definition wp (e : expr) (Phi EPhi: val -> sepProp)  : sepProp := fun h =>
   forall hf, disjoint h hf ->
     exists vret h',
       disjoint h' hf /\
-      big_step e (union h hf) vret (union h' hf) /\
-      Phi vret h'.
+      ((big_step e (union h hf) (succes vret) (union h' hf) /\
+      Phi vret h') \/
+      (big_step e (union h hf) (error vret) (union h' hf) /\
+      EPhi vret h')).
+
+Lemma Val_wp Phi EPhi v :
+  Phi v |~ wp (EVal v) Phi EPhi.
+
+Lemma Throw_wp Phi EPhi e : (* Primitive rule *)
+  wp e EPhi EPhi |~ wp (EThrow e) Phi EPhi.
+
+Lemma Throw_Val_wp Phi EPhi v : (* Can be derived from [Val_wp] and [Throw_wp] *)
+  EPhi v |~ wp (EThrow (EVal v)) Phi EPhi.
+
+Lemma TryCatch_wp Phi EPhi e1 e2 :
+  wp e1 Phi (fun w => wp (EApp e2 (EVal w)) Phi EPhi)
+  |~ wp (ETryCatch e1 e2) Phi EPhi.
+
 
 Definition hoare (P : sepProp) (e : expr) (Phi : val -> sepProp) : Prop :=
   P |~ wp e Phi.
@@ -383,6 +400,10 @@ Proof.
   exists v, h.
   eauto using big_step.
 Qed.
+
+Lemma Val_wp Phi EPhi v :
+  Phi v |~ wp (EVal v) Phi EPhi.
+
 
 (** Second, we derive the Hoare rule from the weakest precondition rule. *)
 
