@@ -385,15 +385,25 @@ Qed.
 Lemma Throw_wp Phi EPhi e : (* Primitive rule *)
   wp e EPhi EPhi |~ wp (EThrow e) Phi EPhi.
 Proof.
-  unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[H3 | H3]).
-  exists v. exists h3. split; [done|..]. 
+  unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[(H3& H4) | (H3& H4)]);
+  exists v; exists h3; split; try done;right; split; try done; [by apply Throw_big_step|by apply Throw_error_big_step].
+Qed.
 
 Lemma Throw_Val_wp Phi EPhi v : (* Can be derived from [Val_wp] and [Throw_wp] *)
   EPhi v |~ wp (EThrow (EVal v)) Phi EPhi.
+Admitted.
 
 Lemma TryCatch_wp Phi EPhi e1 e2 :
   wp e1 Phi (fun w => wp (EApp e2 (EVal w)) Phi EPhi)
   |~ wp (ETryCatch e1 e2) Phi EPhi.
+Proof.
+  unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[(H3& H4) | (H3& H4)]).
+  - exists v; exists h3; split; [done|].
+    left. split;[..|done]. by apply TryCatch_succes_big_step.
+  - apply H4 in H2 as (v2&h4&H5&[(H6& H7) | (H6& H7)]);
+    exists v2;exists h4;split;try done;[left|right]; split ; try done; 
+    eapply TryCatch_error_big_step; [apply H3 |apply H6|apply H3 |apply H6].
+Qed.
 
 
 Definition hoare (P : sepProp) (e : expr) (Phi : val -> sepProp) : Prop :=
