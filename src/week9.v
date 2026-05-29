@@ -160,10 +160,10 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | Snd_big_step h1 h2 e v1 v2 :
      big_step e h1 (succes(VPair v1 v2)) h2 ->
      big_step (ESnd e) h1 (succes v2) h2
-  | If_big_step_true h1 h2 h3 e1 e2 e3 v :
+  | If_big_step_true h1 h2 h3 e1 e2 e3 r :
      big_step e1 h1 (succes (VBool true)) h2 ->
-     big_step e2 h2 (succes v) h3 ->
-     big_step (EIf e1 e2 e3) h1 (succes v) h3
+     big_step e2 h2 r h3 ->
+     big_step (EIf e1 e2 e3) h1 r h3
   | If_big_step_false h1 h2 h3 e1 e2 e3 r :
      big_step e1 h1 (succes (VBool false)) h2 ->
      big_step e3 h2 r h3 ->
@@ -466,14 +466,6 @@ Qed.
 rule for Hoare triples. By "deriving" we mean that we only unfold [hoare] and
 neither [wp] nor [sepEntails]. *)
 
-Lemma hoare_frame P Phi R e :
-  hoare P e Phi ->
-  hoare (P ** R) e (fun vret => Phi vret ** R).
-Proof.
-  unfold hoare. intros Hhoare.
-  eapply sepEntails_trans; [|apply wp_frame].
-  by apply sepSep_mono_l.
-Qed.
 
 (** The rules for binary operators. *)
 
@@ -506,7 +498,8 @@ Lemma wp_mono Phi EPhi Psi e :
   wp e Phi EPhi |~ wp e Psi EPhi.
 Proof. intros Hmono h Hwp hf Hdisj.  
   unfold wp in * .  apply Hwp in Hdisj. 
-  destruct Hdisj as [vret' [h'' (H1 & [(H2 & H2') | (H3 & H3')])]]; exists vret', h'';  repeat split; try eauto using big_step.
+  destruct Hdisj as [vret' [h'' (H1 & [(H2 & H2') | (H3 & H3')])]]; 
+  exists vret', h'';  repeat split; try eauto using big_step.
   left. split; by try apply Hmono.
   
 Qed. (* FILL IN HERE (3 LOC proof) *) 
@@ -517,19 +510,15 @@ _not_ unfold [wp] nor [sepEntails]. Hints:
 - Start your proof with [unfold hoare]
 - You need to [eapply] the lemma [sepEntails_trans] multiple times. *)
 
-Lemma hoare_consequence P Q Phi Psi e :
-  (Q |~ P) ->
-  (forall vret, Phi vret |~ Psi vret) ->
-  hoare P e Phi ->
-  hoare Q e Psi.
-Proof. unfold hoare. intros Hqp Himp HPPhi. eapply sepEntails_trans. -apply Hqp.
--eapply sepEntails_trans; try done. by apply wp_mono.
-Qed.   (* FILL IN HERE (4 LOC proof) *) 
-
-Lemma Seq_wp Phi e1 e2 :
-  wp e1 (fun _ => wp e2 Phi) |~ wp (ESeq e1 e2) Phi.
-Proof. unfold "|~", wp . intros h Hwp hf Hdisj. specialize Hwp with hf. apply Hwp in Hdisj as [vret' [h'' (H1 & H2 & H3 )]]. specialize H3 with hf.  apply H3 in H1 as [vret [h' (Hx & Hy & Hz)]]. exists vret, h'. repeat split; eauto using big_step. 
-Qed. (* FILL IN HERE (4 LOC proof) *) 
+Lemma Seq_wp Phi EPhi e1 e2 :
+  wp e1 (fun _ => wp e2 Phi EPhi) EPhi |~ wp (ESeq e1 e2) Phi EPhi.
+Proof. unfold "|~", wp . intros h Hwp hf Hdisj. specialize Hwp with hf.
+   apply Hwp in Hdisj as [vret' [h'' (H1 & [(H2 & H3)|(H2 & H3)] )]].
+   -specialize H3 with hf;
+   apply H3 in H1 as [vret [h' (Hx & [(Hy & Hz)|(Hy & Hz)])]];
+    exists vret, h';repeat split; eauto using big_step.
+  - exists vret', h'';repeat split; eauto using big_step.
+Qed.
 
 (** Derive the consequence rule for Hoare triples from [Seq_wp]. That is, do
 _not_ unfold [wp] nor [sepEntails]. Hints:
@@ -537,16 +526,6 @@ _not_ unfold [wp] nor [sepEntails]. Hints:
 - Start your proof with [unfold hoare]
 - You need to [eapply] the lemma [sepEntails_trans] multiple times. *)
 
-Lemma Seq_hoare P Q Phi e1 e2 :
-  hoare P e1 (fun _ => Q) ->
-  hoare Q e2 Phi ->
-  hoare P (ESeq e1 e2) Phi.
-Proof. unfold  hoare. intros H1 H2 .
-eapply sepEntails_trans.
--apply H1.
--eapply sepEntails_trans; [|apply Seq_wp].
- +apply wp_mono. by intro val.
-Qed.
 
 (* FILL IN HERE (4 LOC proof) *) 
 
@@ -558,47 +537,66 @@ For the rules below, we leave out the Hoare version. You can try to write those
 down and derive them yourself. *)
 
 (* Set Ltac Debug. *)
-Lemma App_wp Phi x e v :
-  wp (subst x v e) Phi |~ wp (EApp (EVal (VLam x e)) (EVal v)) Phi.
-Proof. unfold wp. intros h H hf Hdisj. specialize H with hf as Hhf. apply Hhf in Hdisj as (vret & h' & Hdisjf & Hbig & HPhi). 
-  (* exists vret, h'; repeat split;try eauto.   *)
-   exists vret, h'. info_eauto using big_step.
+Lemma App_wp Phi EPhi x e v :
+  wp (subst x v e) Phi EPhi |~ wp (EApp (EVal (VLam x e)) (EVal v)) Phi EPhi.
+Proof. unfold wp. intros h H hf Hdisj. specialize H with hf as Hhf.
+   apply Hhf in Hdisj as (vret & h' & Hdisjf & [(Hbig & HPhi)|(Hbig & HPhi)]);
+   exists vret, h'; info_eauto using big_step.
+Qed. 
+
+Lemma Lam_wp Phi EPhi x e :
+  Phi (VLam x e) |~ wp (ELam x e) Phi EPhi.
+Proof. 
+  unfold wp. intros h HPi hf Hdisj. exists (VLam x e), h. info_eauto using big_step.
 Qed.
- (* FILL IN HERE (3 LOC proof) *) 
 
-Lemma Lam_wp Phi x e :
-  Phi (VLam x e) |~ wp (ELam x e) Phi.
-Proof. unfold wp. intros h HPi hf Hdisj. exists (VLam x e), h. info_eauto using big_step.
-Qed. (* FILL IN HERE (1 LOC proof) *) 
+Lemma AppRec_wp Phi EPhi f x e v :
+  wp (subst x v (subst f (VRec f x e) e)) Phi EPhi
+  |~ wp (EApp (EVal (VRec f x e)) (EVal v)) Phi EPhi.
+Proof.
+  unfold wp. intros h1 H1 h2 H2.
+  apply H1 in H2 as (vret & h' & H2 & [(H3&H4)|(H3&H4)]);eexists; exists h';split;try done
+  ;eauto with my_hints. 
+Qed.
 
-Lemma AppRec_wp Phi f x e v :
-  wp (subst x v (subst f (VRec f x e) e)) Phi
-  |~ wp (EApp (EVal (VRec f x e)) (EVal v)) Phi.
-Proof. (* FILL IN HERE (3 LOC proof) *) Admitted.
+Lemma Rec_wp Phi EPhi f x e :
+  Phi (VRec f x e) |~ wp (ERec f x e) Phi EPhi.
+Proof.
+   unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.  
+Qed.
 
-Lemma Rec_wp Phi f x e :
-  Phi (VRec f x e) |~ wp (ERec f x e) Phi.
-Proof. (* FILL IN HERE (1 LOC proof) *) Admitted.
+Lemma Pair_wp Phi EPhi v1 v2 :
+  Phi (VPair v1 v2) |~ wp (EPair (EVal v1) (EVal v2)) Phi EPhi.
+Proof.
+  unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
+Qed.  
 
-Lemma Pair_wp Phi v1 v2 :
-  Phi (VPair v1 v2) |~ wp (EPair (EVal v1) (EVal v2)) Phi.
-Proof. (* FILL IN HERE (1 LOC proof) *) Admitted.
+Lemma Fst_wp Phi EPhi v1 v2 :
+  Phi v1 |~ wp (EFst (EVal (VPair v1 v2))) Phi EPhi.
+Proof. 
+  unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
+Qed. 
 
-Lemma Fst_wp Phi v1 v2 :
-  Phi v1 |~ wp (EFst (EVal (VPair v1 v2))) Phi.
-Proof. (* FILL IN HERE (1 LOC proof) *) Admitted.
+Lemma Snd_wp Phi EPhi v1 v2 :
+  Phi v2 |~ wp (ESnd (EVal (VPair v1 v2))) Phi EPhi.
+Proof. 
+  unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
+Qed. 
 
-Lemma Snd_wp Phi v1 v2 :
-  Phi v2 |~ wp (ESnd (EVal (VPair v1 v2))) Phi.
-Proof. (* FILL IN HERE (1 LOC proof) *) Admitted.
+Lemma If_true_wp Phi EPhi e2 e3 :
+  wp e2 Phi EPhi |~ wp (EIf (EVal (VBool true)) e2 e3) Phi EPhi.
+Proof.
+ unfold wp. intros h1 H1 h2 H2.
+ apply H1 in H2 as (vret & h' & H2 & [(H3 & H4)|(H3& H4)]);
+ exists vret; exists h'; split; eauto with my_hints. 
+Qed.
 
-Lemma If_true_wp Phi e2 e3 :
-  wp e2 Phi |~ wp (EIf (EVal (VBool true)) e2 e3) Phi.
-Proof. (* FILL IN HERE (3 LOC proof) *) Admitted.
-
-Lemma If_false_wp Phi e2 e3 :
-  wp e3 Phi |~ wp (EIf (EVal (VBool false)) e2 e3) Phi.
-Proof. (* FILL IN HERE (3 LOC proof) *) Admitted.
+Lemma If_false_wp Phi EPhi e2 e3 :
+  wp e3 Phi EPhi |~ wp (EIf (EVal (VBool false)) e2 e3) Phi EPhi.
+Proof.  unfold wp. intros h1 H1 h2 H2.
+ apply H1 in H2 as (vret & h' & H2 & [(H3 & H4)|(H3& H4)]);
+ exists vret; exists h'; split; eauto with my_hints.
+Qed. 
 
 
 (* ########################################################################## *)
@@ -631,17 +629,7 @@ Proof.
   by split.
 Qed.
 
-(** The Hoare rule follows immediately from the WP rule. *)
 
-Lemma Store_hoare l v w :
-  hoare (l ~> v)
-        (EStore (EVal (VLoc l)) (EVal w))
-        (fun vret => @[ vret = VLoc l ] ** l ~> w).
-Proof.
-  (** Start by unfolding the hoare triple, so that we see what is going on *)
-  unfold hoare.
-  apply Store_wp.
-Qed.
 
 
 (* ########################################################################## *)
@@ -686,34 +674,7 @@ Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
    *  eapply (Free_big_step _ _ (EVal (VLoc l)) _ _) ; try map_solver. replace  (union (singleton l v) (delete l (insert l v hf))) with (insert l v hf) by map_solver. eauto using big_step.
    * rewrite delete_insert. destruct (Nat.eq_dec l l); by simpl.
 Qed.
-  
-(* FILL IN HERE (9 LOC proof) *) 
 
-(** Prove the Hoare rule for load, alloc, free. You should derive these rules
-from the ones for weakest preconditions. That is, you should _not_ unfold the
-definition of [wp] (nor [sepEntails] when proving [c_hoare], but use [c_wp]
-instead. *)
-
-Lemma Load_hoare l v :
-  hoare (l ~> v)
-        (ELoad (EVal (VLoc l)))
-        (fun vret => @[ vret = v ] ** l ~> v).
-Proof. apply Load_wp.
-Qed.  (* FILL IN HERE (1 LOC proof) *) 
-
-Lemma Alloc_hoare v :
-  hoare EMP
-        (EAlloc (EVal v))
-        (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v).
-Proof. apply Alloc_wp.
-  Qed. (* FILL IN HERE (1 LOC proof) *) 
-
-Lemma Free_hoare l v :
-  hoare (l ~> v)
-        (EFree (EVal (VLoc l)))
-        (fun vret => @[ vret = v ]).
-Proof. apply Free_wp.
-  Qed. (* FILL IN HERE (1 LOC proof) *) 
 
 (* ########################################################################## *)
 (** * Exercise: Context rule *)
@@ -841,7 +802,3 @@ Lemma Let_wp Phi x e1 e2 :
 Proof.
 
 Admitted.
-(** Now derive the Hoare version from [Let_wp]. This proof is similar to
-[Seq_hoare]. *)
-
-(** Version for the manually desugared let-expression. *)
