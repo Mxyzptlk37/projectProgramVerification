@@ -410,24 +410,11 @@ Qed.
 Definition hoare (P : sepProp) (e : expr) (Phi EPhi : val -> sepProp) : Prop :=
   P |~ wp e Phi EPhi.
 
-(** Let us prove some rules. The first one is the value rule. This rule should
-be familiar from the one in week 5. *)
-
-Lemma Val_wp Phi v : Phi v |~ wp (EVal v) Phi.
-Proof.
-  intros h HPhi hf Hh.
-  exists v, h.
-  eauto using big_step.
-Qed.
-
-Lemma Val_wp Phi EPhi v :
-  Phi v |~ wp (EVal v) Phi EPhi.
-
 
 (** Second, we derive the Hoare rule from the weakest precondition rule. *)
 
 Lemma Val_hoare v :
-  hoare EMP (EVal v) (fun vret => @[ vret = v ]).
+  hoare EMP (EVal v) (fun vret => @[ vret = v ]) (fun vret => @[ vret = v ]).
 Proof.
   unfold hoare.
   eapply sepEntails_trans; [|apply Val_wp].
@@ -445,14 +432,31 @@ with level 0 to the hint database [core] so that [done] and [by] use it. *)
 Global Hint Extern 0 (disjoint _ _) =>
   apply disjoint_comm; assumption : core.
 
-Lemma wp_frame Phi R e :
-  wp e Phi ** R |~ wp e (fun vret => Phi vret ** R).
+Lemma wp_frame Phi EPhi R e :
+  wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R)(fun vret => Phi vret ** R).
 Proof.
+  unfold wp.
   intros h (h1 & h2 & -> & Hdisj & Hwp & HR) hf Hdisj'.
+  (* remember Hdisj as Hdisj12. *)
+  (* specialize Hwp with h2 as Hwp2. *)
+  apply Hwp in Hdisj as (vret & h' & H).
+  (* apply disjoint_union in Hdisj' as [??].  *)
+  
+  eexists. exists  (union h1 h2).
   (** [apply lemma in hyp as intro_pat] often comes in handy. *)
-  apply disjoint_union in Hdisj' as [??].
-  destruct (Hwp (union h2 hf)) as (vret & h' & Hdisj' & Hbig & HPhi).
-  { by apply disjoint_comm, disjoint_union. }
+  (* eexists. eexists. split. *)
+  
+  exists 
+
+  -admit.
+  -
+  left
+  (* destruct (Hwp (union h2 hf)) as (vret & h' & Hdisj'' & [(Hbig & HPhi) | (Hbig' & HPih) ]). *)
+  { apply disjoint_union in Hdisj' as [??].
+    by apply disjoint_comm, disjoint_union. }
+  -exists vret, (union h1 h2). split ; try done. left.
+  split.
+   + eauto using big_step.
   apply disjoint_comm, disjoint_union in Hdisj' as [??].
   exists vret, (union h' h2). split.
   { by apply disjoint_union. }
@@ -476,16 +480,16 @@ Qed.
 
 (** The rules for binary operators. *)
 
-Lemma Op_wp Phi op v1 v2 v :
+Lemma Op_wp Phi EPhi op v1 v2 v :
   eval_bin_op op v1 v2 = Some v ->
-  Phi v |~ wp (EOp op (EVal v1) (EVal v2)) Phi.
+  Phi v |~ wp (EOp op (EVal v1) (EVal v2)) Phi EPhi.
 Proof.
   intros Hop h HPhi hf Hdisj. exists v, h. eauto using big_step.
 Qed.
 
 Lemma Op_hoare op v1 v2 v :
   eval_bin_op op v1 v2 = Some v ->
-  hoare EMP (EOp op (EVal v1) (EVal v2)) (fun vret => @[ vret = v ]).
+  hoare EMP (EOp op (EVal v1) (EVal v2)) (fun vret => @[ vret = v ]) (fun vret => @[ vret = v ]).
 Proof.
   intros. unfold hoare.
   eapply sepEntails_trans; [|by apply Op_wp].
@@ -500,10 +504,14 @@ Qed.
 (** Prove the rules below: all of these follow the same structure as the proofs
 above. *)
 
-Lemma wp_mono Phi Psi e :
+Lemma wp_mono Phi EPhi Psi e :
   (forall vret, Phi vret |~ Psi vret) ->
-  wp e Phi |~ wp e Psi.
-Proof. intros Hmono h Hwp hf Hdisj.  unfold wp in * . specialize Hwp with hf as pain. apply pain in Hdisj. destruct Hdisj as [vret' [h'' (H1 & H2 & H3)]]. exists vret', h''. repeat split; try eauto using big_step. by apply Hmono.
+  wp e Phi EPhi |~ wp e Psi EPhi.
+Proof. intros Hmono h Hwp hf Hdisj.  
+  unfold wp in * .  apply Hwp in Hdisj. 
+  destruct Hdisj as [vret' [h'' (H1 & [(H2 & H2') | (H3 & H3')])]]; exists vret', h'';  repeat split; try eauto using big_step.
+  left. split; by try apply Hmono.
+  
 Qed. (* FILL IN HERE (3 LOC proof) *) 
 
 (** Derive the consequence rule for Hoare triples from [wp_mono]. That is, do

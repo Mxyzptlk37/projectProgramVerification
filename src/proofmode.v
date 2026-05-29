@@ -1,6 +1,9 @@
 From iris.proofmode Require Import coq_tactics reduction.
 From iris.proofmode Require Export proofmode.
 From pv Require Export week9.
+(* extend intoCtx with trycatch and throw
+add purestep rules for trycatch and throw
+extend N  *)
 
 (* ########################################################################## *)
 (** Tweak WP rules *)
@@ -413,6 +416,14 @@ Global Instance into_ctx_free k e P :
   IntoCtx (EFree e) P (fun x => EFree (k x)).
 Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Qed.
 
+Global Instance into_ctx_throw k e P :
+  IntoCtx e P k ->
+  IntoCtx (EThrow e) P (fun x => EThrow (k x)).
+Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Qed.
+Global Instance into_ctx_try_catch k e P :
+  IntoCtx e P k ->
+  IntoCtx (ETryCatch e1 e2) P (fun x => ETryCatch (k x) e2).
+Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Qed.
 (** [PureStep] instances *)
 Global Instance pure_step_lam x e :
   PureStep (fun Phi EPhi => Phi (VLam x e)) (ELam x e).
@@ -426,9 +437,7 @@ Global Instance pure_step_let Phii x e1 e2 :
   TCSimpl (fun Phi vret => wp (subst x vret e2) Phi) Phii ->
   PureStep (fun Phi => wp e1 (Phii Phi)) (ELet x e1 e2) | 0.
 Proof. intros <-. split=> Phi. by apply Let_wp. Qed.
-(* extend intoCtx with trycatch and throw
-add purestep rules for trycatch and throw
-extend N  *)
+  
 
 (** [pure_step_app] is not an [Instance], but a [Hint Extern] to enable
 syntactic matching instead of unification-based matching. This is important
