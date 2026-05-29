@@ -558,13 +558,17 @@ Proof.
   unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
 Qed.  
 
-Lemma Fst_wp Phi v1 v2 :
-  Phi v1 |~ wp (EFst (EVal (VPair v1 v2))) Phi.
-Proof. (* FILL IN HERE (1 LOC proof) *) Admitted.
+Lemma Fst_wp Phi EPhi v1 v2 :
+  Phi v1 |~ wp (EFst (EVal (VPair v1 v2))) Phi EPhi.
+Proof. 
+  unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
+Qed. 
 
-Lemma Snd_wp Phi v1 v2 :
-  Phi v2 |~ wp (ESnd (EVal (VPair v1 v2))) Phi.
-Proof. (* FILL IN HERE (1 LOC proof) *) Admitted.
+Lemma Snd_wp Phi EPhi v1 v2 :
+  Phi v2 |~ wp (ESnd (EVal (VPair v1 v2))) Phi EPhi.
+Proof. 
+  unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
+Qed. 
 
 Lemma If_true_wp Phi e2 e3 :
   wp e2 Phi |~ wp (EIf (EVal (VBool true)) e2 e3) Phi.
