@@ -299,28 +299,24 @@ Proof.  eapply TryCatch_error_big_step.
 Qed.
 
 Lemma test8:
-  big_step (ELet "l" (EAlloc (EVal (VNat 0))) (ETryCatch (ESeq (EStore (EVar "l") (EVal (VNat 10))) (EThrow (EVal (VNat 8)))) (ESeq (ELam "e" (EVar "e")) (ELoad (EVar "l"))))) NatMap.empty (succes (VNat 10)) (NatMap.singleton 0 (VNat 10)).
+  big_step 
+  (ELet "l" (EAlloc (EVal (VNat 0))) 
+  (ESeq (ETryCatch 
+    (ESeq (EStore (EVar "l") (EVal (VNat 10))) (EThrow (EVal (VNat 8)))) (ELam "e" (EVar "e")) )
+  (ELoad (EVar "l")))) NatMap.empty (succes (VNat 10)) (NatMap.singleton 0 (VNat 10)).
 Proof.
   unfold ELet. eapply App_big_step.
   -eauto with my_hints.
   -eapply Lam_big_step.
-  -simpl. eapply TryCatch_error_big_step.
-    +eapply Seq_big_step.
-      *eapply Store_big_step.
-        -- eauto with my_hints.
-        --eauto with my_hints.
-        -- map_solver. 
-      *eauto with my_hints.
-    +eapply App_big_step.
-      *eauto with my_hints.
-      *eapply Seq_big_step.
-        --eauto with my_hints.
-        -- eapply Load_big_step.
-          ++ eauto with my_hints.
-          ++ unfold fresh. simpl. rewrite lookup_insert. simpl. admit.
-      * admit.
-Admitted.
-
+  -simpl. eapply Seq_big_step. 
+  + eapply TryCatch_error_big_step.
+   *eapply Seq_big_step; eauto with my_hints. eapply Store_big_step.
+    -- eauto with my_hints.
+    -- eauto with my_hints.
+    --map_solver.
+    * eauto with my_hints.
+  + eauto with my_hints.
+Qed.
 
 Lemma test9:
   big_step (ETryCatch (ETryCatch (EThrow (EVal (VNat 2))) (ELam "e" (EThrow (EOp AddOp (EVar "e") (EVal (VNat 3)))))) (ELam "e" (EVar "e")) )  NatMap.empty (succes (VNat 5)) NatMap.empty.
@@ -391,7 +387,12 @@ Qed.
 
 Lemma Throw_Val_wp Phi EPhi v : (* Can be derived from [Val_wp] and [Throw_wp] *)
   EPhi v |~ wp (EThrow (EVal v)) Phi EPhi.
-Admitted.
+Proof. eapply sepEntails_trans. 
+  -eapply Val_wp.
+  -eapply Throw_wp.
+Qed. 
+
+
 
 Lemma TryCatch_wp Phi EPhi e1 e2 :
   wp e1 Phi (fun w => wp (EApp e2 (EVal w)) Phi EPhi)
@@ -406,8 +407,8 @@ Proof.
 Qed.
 
 
-Definition hoare (P : sepProp) (e : expr) (Phi : val -> sepProp) : Prop :=
-  P |~ wp e Phi.
+Definition hoare (P : sepProp) (e : expr) (Phi EPhi : val -> sepProp) : Prop :=
+  P |~ wp e Phi EPhi.
 
 (** Let us prove some rules. The first one is the value rule. This rule should
 be familiar from the one in week 5. *)

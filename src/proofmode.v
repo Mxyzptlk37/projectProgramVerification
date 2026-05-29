@@ -321,8 +321,8 @@ Global Hint Mode IntoCtx ! ! - : typeclass_instances.
 (** Since we use a big-step semantics, we cannot state [PureStep] in terms of
 the small-step reduction relation. We state it semantically using [wp]. (The
 default cost for the other instances is 1.) *)
-Class PureStep (Phii : (val -> sepProp) -> sepProp) (e : expr) := {
-  pure_step Phi : Phii Phi |~ wp e Phi;
+Class PureStep (Phii : (val -> sepProp) -> (val -> sepProp) -> sepProp) (e : expr) := {
+  pure_step Phi : Phii Phi EPhi |~ wp e Phi EPhi;
 }.
 Global Hint Mode PureStep - ! : typeclass_instances.
 
@@ -415,17 +415,20 @@ Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Qed.
 
 (** [PureStep] instances *)
 Global Instance pure_step_lam x e :
-  PureStep (fun Phi => Phi (VLam x e)) (ELam x e).
+  PureStep (fun Phi EPhi => Phi (VLam x e)) (ELam x e).
 Proof. split=> Phi. by apply Lam_wp. Qed.
 
 Global Instance pure_step_seq e1 e2 :
-  PureStep (fun Phi => wp e1 (fun _ => wp e2 Phi)) (ESeq e1 e2).
+  PureStep (fun Phi EPhi => wp e1 (fun _ => wp e2 Phi EPhi) (fun v => EPhi v)) (ESeq e1 e2).
 Proof. split=> Phi. by apply Seq_wp. Qed.
 
 Global Instance pure_step_let Phii x e1 e2 :
   TCSimpl (fun Phi vret => wp (subst x vret e2) Phi) Phii ->
   PureStep (fun Phi => wp e1 (Phii Phi)) (ELet x e1 e2) | 0.
 Proof. intros <-. split=> Phi. by apply Let_wp. Qed.
+(* extend intoCtx with trycatch and throw
+add purestep rules for trycatch and throw
+extend N  *)
 
 (** [pure_step_app] is not an [Instance], but a [Hint Extern] to enable
 syntactic matching instead of unification-based matching. This is important
@@ -470,7 +473,7 @@ framing/weakening. *)
 (** The class [NewPost] is used to only apply the bind rule if the postcondition
 is non-trivial (i.e., not [id]). This results in simpler goals. *)
 Class NewPost (k : expr -> expr) (Phi Phi' : val -> sepProp) :=
-  { new_post e : ctx k -> wp e Phi' |~ wp (k e) Phi }.
+  { new_post e : ctx k -> wp e Phi' EPhi |~ wp (k e) Phi EPhi }.
 Global Hint Mode NewPost ! ! - : typeclass_instances.
 
 Global Instance new_post_default k Phi Phi' :
@@ -482,8 +485,8 @@ Proof.
   split=> e ?. by apply wp_ctx.
 Qed.
 
-Class NormalizeWP (P : sepProp) (e' : expr) (Phi' : val -> sepProp) :=
-  { normalize_wp : wp e' Phi' |~ P }.
+Class NormalizeWP (P : sepProp) (e' : expr) (Phi' EPhi: val -> sepProp) :=
+  { normalize_wp : wp e' Phi' EPhi |~ P }.
 Global Hint Mode NormalizeWP ! ! - : typeclass_instances.
 
 Global Instance normalize_wp_here e e' k Phi Phi' :
@@ -544,8 +547,8 @@ Proof.
   rewrite /FromAssumption bi.intuitionistically_if_elim. by rewrite HPhi.
 Qed.
 
-Global Instance into_wand_wp p e e' Phi Psi Psi' Q :
-  NormalizeWP (wp e Psi) e' Psi' ->
+Global Instance into_wand_wp p e e' Phi Psi Psi' EPsi' Q :
+  NormalizeWP (wp e Psi EPsi) e' Psi' EPsi' ->
   WandPost Phi Psi' Q ->
   IntoWand p false (wp e' Phi) Q (wp e Psi).
 Proof.
