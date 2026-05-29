@@ -399,10 +399,10 @@ Lemma TryCatch_wp Phi EPhi e1 e2 :
 Proof.
   unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[(H3& H4) | (H3& H4)]).
   - exists v; exists h3; split; [done|].
-    left. split;[..|done]. by apply TryCatch_succes_big_step.
+    left. split; by try apply TryCatch_succes_big_step.
   - apply H4 in H2 as (v2&h4&H5&[(H6& H7) | (H6& H7)]);
-    exists v2;exists h4;split;try done;[left|right]; split ; try done; 
-    eapply TryCatch_error_big_step; [apply H3 |apply H6|apply H3 |apply H6].
+    exists v2;exists h4;split;try done;[left|right]; split;
+    by try eapply TryCatch_error_big_step.
 Qed.
 
 
