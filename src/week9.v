@@ -160,10 +160,10 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | Snd_big_step h1 h2 e v1 v2 :
      big_step e h1 (succes(VPair v1 v2)) h2 ->
      big_step (ESnd e) h1 (succes v2) h2
-  | If_big_step_true h1 h2 h3 e1 e2 e3 v :
+  | If_big_step_true h1 h2 h3 e1 e2 e3 r :
      big_step e1 h1 (succes (VBool true)) h2 ->
-     big_step e2 h2 (succes v) h3 ->
-     big_step (EIf e1 e2 e3) h1 (succes v) h3
+     big_step e2 h2 r h3 ->
+     big_step (EIf e1 e2 e3) h1 r h3
   | If_big_step_false h1 h2 h3 e1 e2 e3 r :
      big_step e1 h1 (succes (VBool false)) h2 ->
      big_step e3 h2 r h3 ->
@@ -570,13 +570,20 @@ Proof.
   unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
 Qed. 
 
-Lemma If_true_wp Phi e2 e3 :
-  wp e2 Phi |~ wp (EIf (EVal (VBool true)) e2 e3) Phi.
-Proof. (* FILL IN HERE (3 LOC proof) *) Admitted.
+Lemma If_true_wp Phi EPhi e2 e3 :
+  wp e2 Phi EPhi |~ wp (EIf (EVal (VBool true)) e2 e3) Phi EPhi.
+Proof.
+ unfold wp. intros h1 H1 h2 H2.
+ apply H1 in H2 as (vret & h' & H2 & [(H3 & H4)|(H3& H4)]);
+ exists vret; exists h'; split; eauto with my_hints. 
+Qed.
 
-Lemma If_false_wp Phi e2 e3 :
-  wp e3 Phi |~ wp (EIf (EVal (VBool false)) e2 e3) Phi.
-Proof. (* FILL IN HERE (3 LOC proof) *) Admitted.
+Lemma If_false_wp Phi EPhi e2 e3 :
+  wp e3 Phi EPhi |~ wp (EIf (EVal (VBool false)) e2 e3) Phi EPhi.
+Proof.  unfold wp. intros h1 H1 h2 H2.
+ apply H1 in H2 as (vret & h' & H2 & [(H3 & H4)|(H3& H4)]);
+ exists vret; exists h'; split; eauto with my_hints.
+Qed. 
 
 
 (* ########################################################################## *)
@@ -776,12 +783,6 @@ Proof. intros. by eapply sepEntails_trans. Qed.
 (** Make [wp] opaque to ensure you do not accidentally unfold it. *)
 
 Opaque wp.
-
-Lemma Let_wp_desug Phi x e1 e2 :
-  wp e1 (fun vret => wp (subst x vret e2) Phi) |~ wp (EApp (ELam  x e2) e1) Phi.
-Proof.
-  eapply sepEntails_trans'.
-Admitted.
 
 Lemma Let_wp Phi x e1 e2 :
   wp e1 (fun vret => wp (subst x vret e2) Phi) |~ wp (ELet x e1 e2) Phi.
