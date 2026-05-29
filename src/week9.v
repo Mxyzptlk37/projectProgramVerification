@@ -431,38 +431,35 @@ with level 0 to the hint database [core] so that [done] and [by] use it. *)
 
 Global Hint Extern 0 (disjoint _ _) =>
   apply disjoint_comm; assumption : core.
-
-Lemma wp_frame Phi EPhi R e :
-  wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R)(fun vret => Phi vret ** R).
+(* Lemma wp_frame Phi R e :
+  wp e Phi ** R |~ wp e (fun vret => Phi vret ** R).
 Proof.
-  unfold wp.
   intros h (h1 & h2 & -> & Hdisj & Hwp & HR) hf Hdisj'.
-  (* remember Hdisj as Hdisj12. *)
-  (* specialize Hwp with h2 as Hwp2. *)
-  apply Hwp in Hdisj as (vret & h' & H).
-  (* apply disjoint_union in Hdisj' as [??].  *)
-  
-  eexists. exists  (union h1 h2).
   (** [apply lemma in hyp as intro_pat] often comes in handy. *)
-  (* eexists. eexists. split. *)
-  
-  exists 
-
-  -admit.
-  -
-  left
-  (* destruct (Hwp (union h2 hf)) as (vret & h' & Hdisj'' & [(Hbig & HPhi) | (Hbig' & HPih) ]). *)
-  { apply disjoint_union in Hdisj' as [??].
-    by apply disjoint_comm, disjoint_union. }
-  -exists vret, (union h1 h2). split ; try done. left.
-  split.
-   + eauto using big_step.
+  apply disjoint_union in Hdisj' as [??].
+  destruct (Hwp (union h2 hf)) as (vret & h' & Hdisj' & Hbig & HPhi).
+  { by apply disjoint_comm, disjoint_union. }
   apply disjoint_comm, disjoint_union in Hdisj' as [??].
   exists vret, (union h' h2). split.
   { by apply disjoint_union. }
   split.
   { by rewrite <-!union_assoc. }
   by exists h', h2.
+Qed. *)
+Lemma wp_frame Phi EPhi R e :
+  wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R)(fun vret => EPhi vret ** R).
+Proof.
+  unfold wp.
+  intros h (h1 & h2 & -> & Hdisj & Hwp & HR) hf' Hdisj'.
+  (* remember Hdisj as Hdisj12. *)
+  (* specialize Hwp with (union h1 h2) as Hwp2. *)
+  assert (disjoint h1 (union h2 hf')).
+  {apply disjoint_comm, disjoint_union.  apply disjoint_union in Hdisj' as [??]. by split. } 
+  apply Hwp in H as (vret & h' & Hdisj1' & [(H1 & H2) | (H1 & H2)]);apply disjoint_union in  Hdisj' as [??];
+apply disjoint_comm, disjoint_union in  Hdisj1' as [??];
+exists  vret, (union h' h2); split; try done; try (apply disjoint_union; by split); [left | right];
+replace (union (union h' h2 ) hf') with (union h' (union h2 hf')) by apply union_assoc; replace (union (union h1 h2) hf') with (union h1 (union h2 hf')) by apply union_assoc;
+split;try done; by exists h', h2. 
 Qed.
 
 (** The frame rule for weakest preconditions allows us to derive the frame
@@ -839,12 +836,6 @@ Proof. intros. by eapply sepEntails_trans. Qed.
 
 Opaque wp.
 
-Lemma Let_wp_desug Phi x e1 e2 :
-  wp e1 (fun vret => wp (subst x vret e2) Phi) |~ wp (EApp (ELam  x e2) e1) Phi.
-Proof.
-  eapply sepEntails_trans'.
-Admitted.
-
 Lemma Let_wp Phi x e1 e2 :
   wp e1 (fun vret => wp (subst x vret e2) Phi) |~ wp (ELet x e1 e2) Phi.
 Proof.
@@ -853,98 +844,4 @@ Admitted.
 (** Now derive the Hoare version from [Let_wp]. This proof is similar to
 [Seq_hoare]. *)
 
-Lemma Let_hoare P Phi Psi x e1 e2 :
-  hoare P e1 Phi ->
-  (forall v, hoare (Phi v) (subst x v e2) Psi) ->
-  hoare P (ELet x e1 e2) Psi.
-Proof. intros H h. unfold hoare in *. (* FILL IN HERE (4 LOC proof) *) Admitted.
-
 (** Version for the manually desugared let-expression. *)
-
-(* ########################################################################## *)
-(** * Challenge: Alternative Weakest preconditions and Hoare triples *)
-(* ########################################################################## *)
-
-(** We can define weakest preconditions in terms of Hoare triples as follows. *)
-
-Definition wp_alt (e : expr) (Phi : val -> sepProp) : sepProp :=
-  Ex R, @[ hoare R e Phi ] ** R.
-
-(** Prove that [wp_alt] and [wp] are equivalent. That is, prove entailments in
-both directions. You can unfold the definition of [wp_alt] and [hoare], but
-should not unfold the definition of [wp]. *)
-
-Lemma wp_alt_1 e Phi :
-  wp_alt e Phi |~ wp e Phi.
-Proof. (* FILL IN HERE (2 LOC proof) *) Admitted.
-
-Lemma wp_alt_2 e Phi :
-  wp e Phi |~ wp_alt e Phi.
-Proof. (* FILL IN HERE (2 LOC proof) *) Admitted.
-
-(** Hoare triples of programs are often written as:
-
-  hoare P e (fun vret => Ex x : A, @[ vret = f x ] ** Psi x).
-
-See [Load_wp], [Store_wp], [Alloc_wp] and [Free_wp] as examples.
-
-Below we give an alternative definition of Hoare triple that generalizes
-this format. *)
-
-Definition hoare_alt {A}
-    (P : sepProp) (e : expr) (f : A -> val) (Psi : A -> sepProp) : Prop :=
-  forall Phi, P ** (All x, Psi x -** Phi (f x)) |~ wp e Phi.
-
-(** Prove that [hoare_alt] and [hoare] are equivalent. You can unfold the
-definition of [hoare_alt] and [hoare], but should not unfold the definition of
-[wp]. *)
-
-Lemma hoare_alt_1 {A} P e (f : A -> val) (Psi : A -> sepProp) :
-  hoare_alt P e f Psi ->
-  hoare P e (fun vret => Ex x : A, @[ vret = f x ] ** Psi x).
-Proof. (* FILL IN HERE (7 LOC proof) *) Admitted.
-
-Lemma hoare_alt_2 {A} P e (f : A -> val) (Psi : A -> sepProp) :
-  hoare P e (fun vret => Ex x, @[ vret = f x ] ** Psi x) ->
-  hoare_alt P e f Psi.
-Proof. (* FILL IN HERE (11 LOC proof) *) Admitted.
-
-
-(* ########################################################################## *)
-(** * Challenge: Verification of a concrete program *)
-(* ########################################################################## *)
-
-(** Finally, we will look at an example. We take the simplest program that
-manipulates pointers, the swap function:
-
-  swap x y :=
-    let tmp := !x in
-    x := !y;
-    y := tmp
-*)
-
-Definition swap : val :=
-  VLam "x" (ELam "y" (
-    ELet "tmp" (ELoad (EVar "x"))
-      (ESeq (EStore (EVar "x") (ELoad (EVar "y")))
-            (EStore (EVar "y") (EVar "tmp"))))).
-
-(** Prove that [swap] satisfies the Hoare-style spec. *)
-
-(** DISCLAIMER: This is an exercise in being pedantic. As you will see, the
-proof of this lemma is very verbose. Next week we see how tactics can be used
-to significantly shorten this proof. By doing this proof by hand, you will get
-insights into the steps that our tactics will automate:
-
-- Use transitivity of entailment to use the weakest precondition rules.
-- Reorder the premises on the left-hand side of the entailment so that you can
-  use monotonicity of the separating conjunction.
-- Reorder the goal so that you can apply the framing rule [wp_frame].
-- Pick evaluation contexts to apply the context rule [wp_ctx]. *)
-
-Lemma swap_hoare l1 l2 v1 v2 :
-  hoare
-    (l1 ~> v1 ** l2 ~> v2)
-    (EApp (EApp (EVal swap) (EVal (VLoc l1))) (EVal (VLoc l2)))
-    (fun vret => @[ vret = VLoc l2 ] ** l1 ~> v2 ** l2 ~> v1).
-Proof. (* FILL IN HERE (41 LOC proof) *) Admitted.
