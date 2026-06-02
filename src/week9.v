@@ -126,8 +126,8 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e1 h2 (succes(VLam y e1')) h3 ->
      big_step (subst y v2 e1') h3 r h4 ->
      big_step (EApp e1 e2) h1 r h4
-  | App_error_big_step1 h1 h2 e1 e2 v2 v :
-     big_step e2 h1 (error v2) h2 ->
+  | App_error_big_step1 h1 h2 e1 e2 v  :
+     big_step e2 h1 (error v) h2 ->
      big_step (EApp e1 e2) h1 (error v) h2
   | App_error_big_step2 h1 h2 h3 e1 e2 v2 v :
      big_step e2 h1 (succes v2) h2 ->
@@ -175,9 +175,9 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e1 h1 (succes v1) h2 ->
      big_step e2 h2 r h3 ->
      big_step (ESeq e1 e2) h1 r h3
-   | Seq_error_big_step h1 h2 h3 e1 e2 v  :
+   | Seq_error_big_step h1 h2 e1 e2 v  :
      big_step e1 h1 (error v) h2 ->
-     big_step (ESeq e1 e2) h1 (error v) h3
+     big_step (ESeq e1 e2) h1 (error v) h2
   | Alloc_big_step h1 h2 e v :
      big_step e h1 (succes v) h2 ->
      (** We use [fresh] to pick an unused location *)
@@ -198,25 +198,21 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      lookup h3 l <> None ->
      (** Make sure that we only assign to locations that actually exist! *)
      big_step (EStore e1 e2) h1 (succes (VLoc l)) (insert l v h3)
-  | Store_error_big_step1 h1 h2 h3 e1 e2 l v :
+  | Store_error_big_step1 h1 h2 e1 e2 v :
      big_step e2 h1 (error v) h2 ->
-     big_step (EStore e1 e2) h1 (error v) (insert l v h3)
-  | Store_error_big_step2 h1 h2 h3 e1 e2 l v :
+     big_step (EStore e1 e2) h1 (error v) h2
+  | Store_error_big_step2 h1 h2 h3 e1 e2  v :
      big_step e2 h1 (succes v) h2 ->
      big_step e1 h2 (error v) h3 ->
-     big_step (EStore e1 e2) h1 (error v) (insert l v h3)
+     big_step (EStore e1 e2) h1 (error v) h3
   | Free_big_step h1 h2 e l v :
      big_step e h1 (succes (VLoc l)) h2 ->
      lookup h2 l = Some v ->
      (** Make sure that we only free locations that actually exist! *)
      big_step (EFree e) h1 (succes v) (delete l h2)
-  | Free_error_big_step1 h1 h2 h3 e1 e2 l v :
-     big_step e2 h1 (error v) h2 ->
-     big_step (EStore e1 e2) h1 (error v) (insert l v h3)
-  | Free_error_big_step2 h1 h2 h3 e1 e2 l v :
-     big_step e2 h1 (succes v) h2 ->
-     big_step e1 h2 (error v) h3 ->
-     big_step (EStore e1 e2) h1 (error v) (insert l v h3)
+  | Free_error_big_step h1 h2  e v:
+     big_step e h1 (error v) h2 ->
+     big_step (EFree e) h1 (error v) h2
   | Throw_big_step h1 h2 e v :
     big_step e h1 (succes v) h2 ->
     big_step (EThrow e) h1 (error v) h2
@@ -603,7 +599,7 @@ Qed.
 (** * Proof rules for heap operations *)
 (* ########################################################################## *)
 
-Lemma Store_wp l v w :
+(* Lemma Store_wp l v w :
   l ~> v |~ wp (EStore (EVal (VLoc l)) (EVal w))
                (fun vret => @[ vret = VLoc l ] ** l ~> w).
 Proof.
@@ -628,7 +624,7 @@ Proof.
   split; [apply NatMap.disjoint_empty|].
   by split.
 Qed.
-
+ *)
 
 
 
@@ -641,7 +637,7 @@ follow roughly the same pattern as the proof of [Store_wp] above, so make sure
 you have stepped through [Store_wp] carefully. You will need to use plenty of
 lemmas about finite maps from the library. *)
 
-Lemma Load_wp l v :
+(* Lemma Load_wp l v :
   l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v).
 Proof. unfold wp. intros h Hlv  hf Hdisj.
  exists v, h. repeat split; [apply Hdisj| ..].
@@ -649,30 +645,28 @@ Proof. unfold wp. intros h Hlv  hf Hdisj.
 + apply Val_big_step.
 +unfold "~>"  in Hlv. rewrite Hlv in *. map_solver.  
 - unfold sepPure. exists NatMap.empty, h. repeat split; try map_solver;try apply disjoint_empty; done . 
-Qed. 
-(* FILL IN HERE (10 LOC proof) *) 
+Qed.  *)
 
-Lemma Alloc_wp v :
+(* Lemma Alloc_wp v :
   EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v).
 Proof. unfold "EMP". intros h -> hf Hdisj. exists (VLoc (fresh hf)), (singleton (fresh hf) v).
   repeat split.
   - apply disjoint_singleton, lookup_fresh.
   - rewrite union_empty_l. replace (union (singleton (fresh hf) v) hf) with (insert (fresh hf) v hf)by map_solver. eapply Alloc_big_step. constructor. 
   - exists (fresh hf). unfold sepPure, sepSep. exists empty, (singleton (fresh hf) v) . repeat split. apply disjoint_empty. 
-Qed. 
-(* FILL IN HERE (11 LOC proof) *) 
+Qed.  *)
 
 Lemma Free_wp l v :
-  l ~> v |~ wp (EFree (EVal (VLoc l))) (fun vret => @[ vret = v ]).
+  l ~> v |~ wp (EFree (EVal (VLoc l))) (fun vret => @[ vret = v ])(fun vret => @[ vret = v ]).
 Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
   -apply disjoint_empty.
   - rewrite union_empty_l.
   assert (delete l hf = hf). 
   {unfold disjoint in Hdisj. specialize Hdisj with l. destruct Hdisj as [H1| H2]; simpl. - rewrite  (lookup_singleton l l) in H1. destruct (Nat.eq_dec l l); try done.
   - map_solver.  }
-   replace hf with (delete l (insert l v hf) ).
-   *  eapply (Free_big_step _ _ (EVal (VLoc l)) _ _) ; try map_solver. replace  (union (singleton l v) (delete l (insert l v hf))) with (insert l v hf) by map_solver. eauto using big_step.
-   * rewrite delete_insert. destruct (Nat.eq_dec l l); by simpl.
+   replace hf with (delete l (insert l v hf) )by (rewrite delete_insert; destruct (Nat.eq_dec l l); by simpl).
+   left. split; try done. eapply (Free_big_step _ _ (EVal (VLoc l)) _ _) ; try map_solver. replace  (union (singleton l v) (delete l (insert l v hf))) with (insert l v hf) by map_solver. eauto using big_step.
+    
 Qed.
 
 
@@ -721,6 +715,7 @@ Ltac inv_big :=
   | _ => progress simplify_eq
   | H : big_step (EVal _) _ _ _ |- _ => inv H
   | H : big_step (ELam _ _) _ _ _ |- _ => inv H
+  | H : big_step (ERec _ _ _) _ _ _ |- _ => inv H
   | H : big_step (EApp _ _) _ _ _ |- _ => inv H
   | H : big_step (EOp _ _ _) _ _ _ |- _ => inv H
   | H : big_step (EPair _ _) _ _ _ |- _ => inv H
@@ -732,22 +727,85 @@ Ltac inv_big :=
   | H : big_step (ELoad _) _ _ _ |- _ => inv H
   | H : big_step (EStore _ _) _ _ _ |- _ => inv H
   | H : big_step (EFree _) _ _ _ |- _ => inv H
+  | H : big_step (EThrow _) _ _ _ |- _ => inv H
+  | H : big_step (ETryCatch _ _) _ _ _ |- _ => inv H
   end.
 
+Lemma big_step_ctx_succes k e v3 h1 h3 :
+  ctx k ->
+  big_step (k e) h1 (succes v3) h3 <->
+  exists v2 h2,
+  big_step e h1 (succes v2) h2 /\
+  big_step (k (EVal v2)) h2 (succes v3) h3. Proof.
+    intros Hk. revert e v3 h1 h3.
+  induction Hk; intros e' v3 h1 h3;
+    (split; [intros ?|intros (?&?&?&?)]); inv_big; eauto using big_step.
+  - apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?).
+    eexists _, _; split; [done|]. apply IHHk1. eauto.
+  - apply IHHk1 in H0 as (?&?&?&?).
+    apply IHHk1. eexists _, _; split; [apply IHHk2|]; eauto.
+Qed.
+
+Lemma big_step_ctx_error k e v3 h1 h3 :
+  ctx k ->
+  big_step (k e) h1 (error v3) h3 <->
+  exists v2 h2,
+  big_step e h1 (succes v2) h2 /\
+  big_step (k (EVal v2)) h2 (error v3) h3 \/
+  (big_step e h1 (error v2) h2 /\ v2 = v3 /\ h2 = h3). Proof.
+  intros Hk. revert e v3 h1 h3.
+  induction Hk; intros e' v3 h1 h3;
+    (split; [intros ?|intros (v2 & h2 & [[Hsucc Hctx] | (Herr & -> & ->)])]);
+    inv_big; eauto using big_step;
+     try( eexists; eexists; right; eauto using big_step;done); try (eexists; eexists; left; split;  eauto using big_step;done).
+  -eapply Pair_error_big_step. eauto using big_step.
 (** The following lemma is the key to proving the context rule. It says that we
 can decompose the big-step semantics for [k e]. We have given your proof, but
 convince yourself why we have done the [induction] before the [split]. *)
+Lemma big_step_ctx k e v3 h1 h3 :
+  ctx k ->
+  big_step (k e) h1 v3 h3 <->
+  exists v2 h2,
+    (big_step e h1 (succes v2) h2 /\
+     big_step (k (EVal v2)) h2 v3 h3) \/
+    (big_step e h1 (error v2) h2 /\
+     v3 = error v2 /\ h3 = h2).
+Proof.
+  intros Hk. revert e v3 h1 h3.
+  induction Hk; intros e' v3 h1 h3;
+    (split; [intros ?|intros (v2 & h2 & [[Hsucc Hctx] | (Herr & -> & ->)])]);
+    inv_big; eauto using big_step.
+    try (eexists; eexists; left; eauto using big_step).
+    try (eexists; eexists; right; eauto using big_step).
+
+  - (* Compose_ctx <- error direction *)
+    apply IHHk1. eexists _, _; right; repeat split; eauto.
+  - (* Compose_ctx -> direction *)
+    apply IHHk1 in H as (w & hm & [(Hs1 & Hc1) | (He1 & -> & ->)]).
+    + apply IHHk2 in Hc1 as (w2 & hm2 & [(Hs2 & Hc2) | (He2 & -> & ->)]).
+      * eexists _, _; left; split; [done|].
+        apply IHHk1. eexists _, _; left; eauto.
+      * eexists _, _; right; repeat split; eauto.
+    + eexists _, _; right; repeat split; eauto.
+  - (* Compose_ctx <- success direction *)
+    apply IHHk1. eexists _, _; left; split; [done|].
+    apply IHHk2. eexists _, _; left; eauto.
+Qed.
 
 Lemma big_step_ctx k e v3 h1 h3 :
   ctx k ->
   big_step (k e) h1 v3 h3 <->
   exists v2 h2,
-    big_step e h1 v2 h2 /\
-    big_step (k (EVal v2)) h2 v3 h3.
+    ((big_step e h1 (succes v2) h2 /\
+    big_step (k (EVal v2)) h2 v3 h3) \/
+    
+  (big_step e h1 (error v2) h2 ))
+  .
 Proof.
   intros Hk. revert e v3 h1 h3.
-  induction Hk; intros e' v3 h1 h3;
-    (split; [intros ?|intros (?&?&?&?)]); inv_big; eauto using big_step.
+   induction Hk; intros e' v3 h1 h3;
+    (split; [intros ?|intros (v2 & h2 & [[Hsucc Hctx] | Herr])]); inv_big;
+    try (eexists; eexists; first [left | right]; eauto using big_step).
   - apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?).
     eexists _, _; split; [done|]. apply IHHk1. eauto.
   - apply IHHk1 in H0 as (?&?&?&?).
