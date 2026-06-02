@@ -590,9 +590,10 @@ Qed.
 (** * Proof rules for heap operations *)
 (* ########################################################################## *)
 
-Lemma Store_wp l v w :
+Lemma Store_wp l v w EPhi:
   l ~> v |~ wp (EStore (EVal (VLoc l)) (EVal w))
-               (fun vret => @[ vret = VLoc l ] ** l ~> w).
+               (fun vret => @[ vret = VLoc l ] ** l ~> w)
+               EPhi.
 Proof.
   intros h Hl hf Hdisj.
   unfold points_to in Hl; subst h.
@@ -602,7 +603,8 @@ Proof.
   apply disjoint_singleton in Hdisj.
 
   exists (VLoc l), (singleton l w). split.
-  { by apply disjoint_singleton. }
+  - by apply disjoint_singleton.
+  -left.
   split.
   { (** We need to get the resulting heap in the right shape so that the big
     step rule fits. We use [replace] and [map_solver] to achieve that. *)
@@ -628,26 +630,25 @@ follow roughly the same pattern as the proof of [Store_wp] above, so make sure
 you have stepped through [Store_wp] carefully. You will need to use plenty of
 lemmas about finite maps from the library. *)
 
-Lemma Load_wp l v :
-  l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v).
+Lemma Load_wp l v EPhi:
+  l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v) EPhi.
 Proof. unfold wp. intros h Hlv  hf Hdisj.
- exists v, h. repeat split; [apply Hdisj| ..].
--eapply (Load_big_step ). 
-+ apply Val_big_step.
-+unfold "~>"  in Hlv. rewrite Hlv in *. map_solver.  
+ exists v, h. split; [apply Hdisj|]. left. split.
+- eapply (Load_big_step ).
+ + apply Val_big_step.
+ + unfold "~>"  in Hlv. rewrite Hlv in *. map_solver.  
 - unfold sepPure. exists NatMap.empty, h. repeat split; try map_solver;try apply disjoint_empty; done . 
 Qed. 
-(* FILL IN HERE (10 LOC proof) *) 
 
-Lemma Alloc_wp v :
-  EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v).
+Lemma Alloc_wp v EPhi:
+  EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v) EPhi.
 Proof. unfold "EMP". intros h -> hf Hdisj. exists (VLoc (fresh hf)), (singleton (fresh hf) v).
-  repeat split.
+  split.
   - apply disjoint_singleton, lookup_fresh.
-  - rewrite union_empty_l. replace (union (singleton (fresh hf) v) hf) with (insert (fresh hf) v hf)by map_solver. eapply Alloc_big_step. constructor. 
-  - exists (fresh hf). unfold sepPure, sepSep. exists empty, (singleton (fresh hf) v) . repeat split. apply disjoint_empty. 
+  - left. split.
+    + rewrite union_empty_l. replace (union (singleton (fresh hf) v) hf) with (insert (fresh hf) v hf) by map_solver. eapply Alloc_big_step. constructor. 
+    + exists (fresh hf). unfold sepPure, sepSep. exists empty, (singleton (fresh hf) v) . repeat split. apply disjoint_empty. 
 Qed. 
-(* FILL IN HERE (11 LOC proof) *) 
 
 Lemma Free_wp l v :
   l ~> v |~ wp (EFree (EVal (VLoc l))) (fun vret => @[ vret = v ]).
