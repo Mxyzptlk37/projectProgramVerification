@@ -431,23 +431,36 @@ with level 0 to the hint database [core] so that [done] and [by] use it. *)
 
 Global Hint Extern 0 (disjoint _ _) =>
   apply disjoint_comm; assumption : core.
-
+(* Lemma wp_frame Phi R e :
+  wp e Phi ** R |~ wp e (fun vret => Phi vret ** R).
+Proof.
+  intros h (h1 & h2 & -> & Hdisj & Hwp & HR) hf Hdisj'.
+  (** [apply lemma in hyp as intro_pat] often comes in handy. *)
+  apply disjoint_union in Hdisj' as [??].
+  destruct (Hwp (union h2 hf)) as (vret & h' & Hdisj' & Hbig & HPhi).
+  { by apply disjoint_comm, disjoint_union. }
+  apply disjoint_comm, disjoint_union in Hdisj' as [??].
+  exists vret, (union h' h2). split.
+  { by apply disjoint_union. }
+  split.
+  { by rewrite <-!union_assoc. }
+  by exists h', h2.
+Qed. *)
 Lemma wp_frame Phi EPhi R e :
-  wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R)(fun vret => Phi vret ** R).
+  wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R)(fun vret => EPhi vret ** R).
 Proof.
   unfold wp.
-  intros h (h1 & h2 & -> & Hdisj & Hwp & HR) hf Hdisj'.
+  intros h (h1 & h2 & -> & Hdisj & Hwp & HR) hf' Hdisj'.
   (* remember Hdisj as Hdisj12. *)
-  (* specialize Hwp with h2 as Hwp2. *)
-  apply Hwp in Hdisj as (vret & h' & H).
-  (* apply disjoint_union in Hdisj' as [??].  *)
-  
-  eexists. exists  (union h1 h2).
-  (** [apply lemma in hyp as intro_pat] often comes in handy. *)
-  (* eexists. eexists. split. *)
-  
-
-Admitted.
+  (* specialize Hwp with (union h1 h2) as Hwp2. *)
+  assert (disjoint h1 (union h2 hf')).
+  {apply disjoint_comm, disjoint_union.  apply disjoint_union in Hdisj' as [??]. by split. } 
+  apply Hwp in H as (vret & h' & Hdisj1' & [(H1 & H2) | (H1 & H2)]);apply disjoint_union in  Hdisj' as [??];
+apply disjoint_comm, disjoint_union in  Hdisj1' as [??];
+exists  vret, (union h' h2); split; try done; try (apply disjoint_union; by split); [left | right];
+replace (union (union h' h2 ) hf') with (union h' (union h2 hf')) by apply union_assoc; replace (union (union h1 h2) hf') with (union h1 (union h2 hf')) by apply union_assoc;
+split;try done; by exists h', h2. 
+Qed.
 
 (** The frame rule for weakest preconditions allows us to derive the frame
 rule for Hoare triples. By "deriving" we mean that we only unfold [hoare] and
