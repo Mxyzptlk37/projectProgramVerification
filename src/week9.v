@@ -791,66 +791,42 @@ Lemma big_step_ctx_error k e v3 h1 h3 :
 (** The following lemma is the key to proving the context rule. It says that we
 can decompose the big-step semantics for [k e]. We have given your proof, but
 convince yourself why we have done the [induction] before the [split]. *)
-Lemma big_step_ctx k e v3 h1 h3 :
-  ctx k ->
-  big_step (k e) h1 v3 h3 <->
-  exists v2 h2,
-    (big_step e h1 (succes v2) h2 /\
-     big_step (k (EVal v2)) h2 v3 h3) \/
-    (big_step e h1 (error v2) h2 /\
-     v3 = error v2 /\ h3 = h2).
-Proof.
-  intros Hk. revert e v3 h1 h3.
-  induction Hk; intros e' v3 h1 h3;
-    (split; [intros ?|intros (v2 & h2 & [[Hsucc Hctx] | (Herr & -> & ->)])]);
-    inv_big; eauto using big_step.
-    try (eexists; eexists; left; eauto using big_step).
-    try (eexists; eexists; right; eauto using big_step).
-
-  - (* Compose_ctx <- error direction *)
-    apply IHHk1. eexists _, _; right; repeat split; eauto.
-  - (* Compose_ctx -> directioVn *)
-    apply IHHk1 in H as (w & hm & [(Hs1 & Hc1) | (He1 & -> & ->)]).
-    + apply IHHk2 in Hc1 as (w2 & hm2 & [(Hs2 & Hc2) | (He2 & -> & ->)]).
-      * eexists _, _; left; split; [done|].
-        apply IHHk1. eexists _, _; left; eauto.
-      * eexists _, _; right; repeat split; eauto.
-    + eexists _, _; right; repeat split; eauto.
-  - (* Compose_ctx <- success direction *)
-    apply IHHk1. eexists _, _; left; split; [done|].
-    apply IHHk2. eexists _, _; left; eauto.
-Qed.
 
 Lemma big_step_ctx k e v3 h1 h3 :
   ctx k ->
   big_step (k e) h1 v3 h3 <->
-  exists v2 h2,
-    ((big_step e h1 (succes v2) h2 /\
-    big_step (k (EVal v2)) h2 v3 h3) \/
-    
-  (big_step e h1 (error v2) h2 ))
-  .
-Proof.
-  intros Hk. revert e v3 h1 h3.
-   induction Hk; intros e' v3 h1 h3;
-    (split; [intros ?|intros (v2 & h2 & [[Hsucc Hctx] | Herr])]); inv_big;
-    try (eexists; eexists; first [left | right]; eauto using big_step).
-  - apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?).
-    eexists _, _; split; [done|]. apply IHHk1. eauto.
-  - apply IHHk1 in H0 as (?&?&?&?).
-    apply IHHk1. eexists _, _; split; [apply IHHk2|]; eauto.
-Qed.
 
-Lemma wp_ctx Phi k e :
+  (exists v3', v3 = (succes v3') /\
+  exists v2 h2,
+  big_step e h1 (succes v2) h2 /\
+  big_step (k (EVal v2)) h2 (succes v3') h3) 
+  \/
+  (exists v3', v3 = (error v3') /\
+  exists v2 h2,
+  big_step e h1 (succes v2) h2 /\
+  big_step (k (EVal v2)) h2 (error v3') h3 \/
+  (big_step e h1 (error v2) h2 /\ v2 = v3' /\ h2 = h3)).
+Proof.
+  intros Hk.
+  destruct v3.
+  -split.
+   + intros.  right. exists v. split;try done. by apply big_step_ctx_error.
+   + intros [(v3' & -> & v2 & h2 & ? & ?) | (v3' & -> & v2 & h2 & [(?&?) | (?&-> & ->)] )];[apply big_step_ctx_succes |apply big_step_ctx_error..]; try done; [exists v2, h2 .. | exists v3', h3]; [by split | left; by split | right ; by split]. 
+  -split.
+   +intros. left. exists v. split; try done. apply big_step_ctx_succes;try done.
+   +intros [ (v3' & -> &  ?)  | (v3' & -> &?) ]; [by apply big_step_ctx_succes | by apply big_step_ctx_error]  .
+Qed.
+Lemma wp_ctx Phi EPhi k e :
   ctx k ->
-  wp e (fun vret => wp (k (EVal vret)) Phi) |~ wp (k e) Phi.
+  wp e (fun vret => wp (k (EVal vret)) Phi EPhi) EPhi |~ wp (k e) Phi EPhi.
 Proof. 
 intros Hk h Hwp hf Hdisj.
-destruct (Hwp hf Hdisj) as (v2 & h2 & Hdisj2 & Hbig2 & Hwp2).
-destruct (Hwp2 hf Hdisj2) as (v3 & h3 & Hdisj3 & Hbig3 & HPhi).
-exists v3, h3. split; [done|]. split; [|done].
-apply (proj2 (big_step_ctx k e v3 (union h hf) (union h3 hf) Hk)).
-info_eauto.
+destruct (Hwp hf Hdisj) as (v2 & h2 & Hdisj2 & [(? & Hwp2) | (? &?)]).
+- destruct (Hwp2 hf Hdisj2) as (v3 & h3 & Hdisj3 & [(?&?) | (?&?)]);exists v3, h3; split; try done; [left | right]; split; try done; apply big_step_ctx; try done; [left | right] ; exists v3; split; try done.
+ +    exists v2, (union h2 hf); by split.
+ +   exists v2, (union h2 hf). left. by split.
+- exists v2, h2; split;try done. right. split;try done.
+ + apply big_step_ctx; try done. right. exists v2. split;try done. exists v2, (union h2 hf). right. by repeat split.
 Qed.
   
 
