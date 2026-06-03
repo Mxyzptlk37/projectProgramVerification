@@ -150,16 +150,31 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (error v) h3 ->
      big_step (EOp op e1 e2) h1 (error v) h3
+
   | Pair_big_step h1 h2 h3 e1 e2 v1 v2 :
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (succes v1) h3 ->
      big_step (EPair e1 e2) h1 (succes (VPair v1 v2)) h3
+  | Pair_error_big_step1 h1 h2 e1 e2 v:
+     big_step e2 h1 (error v) h2->
+     big_step (EPair e1 e2) h1 (error v) h2
+  | Pair_error_big_step2 h1 h2 h3 e1 e2 v1 v2:
+     big_step e2 h1 (succes v2) h2 ->
+     big_step e1 h2 (error v1) h3 ->
+     big_step (EPair e1 e2) h1 (error v1) h3
   | Fst_big_step h1 h2 e v1 v2 :
      big_step e h1 (succes (VPair v1 v2)) h2 ->
      big_step (EFst e) h1 (succes v1) h2
+  | Fst_error_big_step h1 h2 e v :
+     big_step e h1 (error v) h2 ->
+     big_step (EFst e) h1 (error v) h2
   | Snd_big_step h1 h2 e v1 v2 :
      big_step e h1 (succes(VPair v1 v2)) h2 ->
      big_step (ESnd e) h1 (succes v2) h2
+  | Snd_error_big_step h1 h2 e v :
+     big_step e h1 (error v) h2 ->
+     big_step (ESnd e) h1 (error v) h2
+
   | If_big_step_true h1 h2 h3 e1 e2 e3 r :
      big_step e1 h1 (succes (VBool true)) h2 ->
      big_step e2 h2 r h3 ->
@@ -175,7 +190,7 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e1 h1 (succes v1) h2 ->
      big_step e2 h2 r h3 ->
      big_step (ESeq e1 e2) h1 r h3
-   | Seq_error_big_step h1 h2 e1 e2 v  :
+  | Seq_error_big_step h1 h2 e1 e2 v  :
      big_step e1 h1 (error v) h2 ->
      big_step (ESeq e1 e2) h1 (error v) h2
   | Alloc_big_step h1 h2 e v :
@@ -201,8 +216,8 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | Store_error_big_step1 h1 h2 e1 e2 v :
      big_step e2 h1 (error v) h2 ->
      big_step (EStore e1 e2) h1 (error v) h2
-  | Store_error_big_step2 h1 h2 h3 e1 e2  v :
-     big_step e2 h1 (succes v) h2 ->
+  | Store_error_big_step2 h1 h2 h3 e1 e2 v v1:
+     big_step e2 h1 (succes v1) h2 ->
      big_step e1 h2 (error v) h3 ->
      big_step (EStore e1 e2) h1 (error v) h3
   | Free_big_step h1 h2 e l v :
@@ -649,7 +664,6 @@ Proof.
   split; [apply NatMap.disjoint_empty|].
   by split.
 Qed.
- 
 
 
 
@@ -793,7 +807,19 @@ Lemma big_step_ctx_error k e v3 h1 h3 :
     (split; [intros ?|intros (v2 & h2 & [[Hsucc Hctx] | (Herr & -> & ->)])]);
     inv_big; eauto using big_step;
      try( eexists; eexists; right; eauto using big_step;done); try (eexists; eexists; left; split;  eauto using big_step;done).
-  -eapply Pair_error_big_step. eauto using big_step.
+
+  -  apply IHHk1 in H as (v2 &h2 & [(H1 & H2) | (H1 & -> & ->)]). 
+    +apply big_step_ctx_succes in H1 as (v4 & h4 & H11 & H12) ;try done. exists v4, h4.  left. split;try done.
+    apply IHHk1. exists v2, h2. left. by split.
+   +   apply IHHk2 in H1 as (v2 & h2 & [(? & ?) | (? & -> & ->)]).
+    *exists v2, h2. left; split; try done. apply IHHk1.
+     exists v3, h3. right; repeat split; try done.
+    * exists v3, h3. right; repeat split; try done.
+  - apply IHHk1 in Hctx as (v4 & h4 & [(? & ?) | (? & -> & ->)]).
+    + apply IHHk1. exists v4, h4. left; split;try done.  apply big_step_ctx_succes;try done. eauto.
+    + apply IHHk1. exists v3, h3. right. repeat split; try done. apply IHHk2. exists v2, h2;  left;repeat split; eauto.
+  - apply IHHk1. exists v3, h3. right; repeat split; try done. apply IHHk2. exists v3, h3. right; repeat split; try done.
+  Qed.
 (** The following lemma is the key to proving the context rule. It says that we
 can decompose the big-step semantics for [k e]. We have given your proof, but
 convince yourself why we have done the [induction] before the [split]. *)
@@ -815,7 +841,7 @@ Proof.
 
   - (* Compose_ctx <- error direction *)
     apply IHHk1. eexists _, _; right; repeat split; eauto.
-  - (* Compose_ctx -> direction *)
+  - (* Compose_ctx -> directioVn *)
     apply IHHk1 in H as (w & hm & [(Hs1 & Hc1) | (He1 & -> & ->)]).
     + apply IHHk2 in Hc1 as (w2 & hm2 & [(Hs2 & Hc2) | (He2 & -> & ->)]).
       * eexists _, _; left; split; [done|].
