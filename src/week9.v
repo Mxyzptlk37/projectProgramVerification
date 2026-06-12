@@ -244,6 +244,29 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
 
   Definition ELet x e1 e2  := (EApp (ELam x e2) e1).
 
+  
+(* we are looking for an element in right nested pairs, "vipl" ((value,index), pair list) is here ((val to find,index nat),(head, next pair))
+ where the pairs are nested like (a,(b,(c,d))) where a,b,c are values and d is the identity lambda it returns the index if it is found else error*)
+ (*sub programs for processign the argument*)
+ Definition value := EFst (EFst (EVar "vipl")).
+ Definition index := ESnd (EFst (EVar "vipl")).
+ Definition head := EFst (ESnd (EVar "vipl")).
+ Definition tail := ESnd (ESnd (EVar "vipl")).
+ Definition final := ELam "x" (EVar "x").
+(*sub programs*)
+ Definition rec_case := EApp (EVar "Search") (EPair (EPair value (EOp AddOp index (EVal (VNat 1)))) tail).
+ Definition not_error := (EIf (EOp EqOp value head)
+                           index (*return index if value is found*)
+                           rec_case
+                         ).
+ (*program*)
+ Definition Search := ERec "Search" "vipl" 
+    (EIf (EOp EqOp final head) 
+      (EThrow head) (*throw error when at end of list*)
+      not_error
+    ).
+
+
 Create HintDb my_hints.
 Global Hint Constructors big_step : my_hints.
 Global Hint Extern 0 (big_step (subst _ _ _) _ _ _ ) =>
@@ -685,6 +708,15 @@ Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
    left. split; try done. eapply (Free_big_step _ _ (EVal (VLoc l)) _ _) ; try map_solver. replace  (union (singleton l v) (delete l (insert l v hf))) with (insert l v hf) by map_solver. eauto using big_step.
     
 Qed.
+
+
+
+
+
+
+
+
+
 
 
 (* ########################################################################## *)
