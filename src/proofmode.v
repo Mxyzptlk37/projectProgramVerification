@@ -22,26 +22,26 @@ Global Hint Mode TCSimpl ! - - : typeclass_instances.
 Global Hint Extern 0 (TCEq _ _) =>
   apply TCEq_eq; eassumption : typeclass_instances.
 
-Lemma App_wp Phi x e v e' :
+Lemma App_wp Phi EPhi x e v e' :
   TCSimpl (subst x v e) e' ->
-  wp e' Phi |~ wp (EApp (EVal (VLam x e)) (EVal v)) Phi.
+  wp e' Phi EPhi |~ wp (EApp (EVal (VLam x e)) (EVal v)) Phi EPhi. 
 Proof. intros <-. apply App_wp. Qed.
 
-Lemma AppRec_wp Phi rec f x e v e' :
+Lemma AppRec_wp Phi EPhi rec f x e v e' :
   TCEq rec (VRec f x e) ->
   TCSimpl (subst x v (subst f rec e)) e' ->
-  wp e' Phi |~ wp (EApp (EVal rec) (EVal v)) Phi.
+  wp e' Phi EPhi |~ wp (EApp (EVal rec) (EVal v)) Phi EPhi. 
 Proof. intros -> <-. apply AppRec_wp. Qed.
 
-Lemma Op_wp Phi op v1 v2 v :
+Lemma Op_wp Phi EPhi op v1 v2 v :
   TCEq (eval_bin_op op v1 v2) (Some v) ->
-  Phi v |~ wp (EOp op (EVal v1) (EVal v2)) Phi.
+  Phi  v |~ wp (EOp op (EVal v1) (EVal v2)) Phi EPhi.
 Proof. intros ?%TCEq_eq. by apply Op_wp. Qed.
 
-Lemma Let_wp x e1 e2 Phi Psi :
+(* Lemma Let_wp x e1 e2 Phi Psi :
   TCSimpl (fun vret => wp (subst x vret e2) Phi) Psi ->
   wp e1 Psi |~ wp (ELet x e1 e2) Phi.
-Proof. intros <-. apply Let_wp. Qed.
+Proof. intros <-. apply Let_wp. Qed. *)
 
 
 (* ########################################################################## *)
@@ -325,7 +325,7 @@ Global Hint Mode IntoCtx ! ! - : typeclass_instances.
 the small-step reduction relation. We state it semantically using [wp]. (The
 default cost for the other instances is 1.) *)
 Class PureStep (Phii : (val -> sepProp) -> (val -> sepProp) -> sepProp) (e : expr) := {
-  pure_step Phi : Phii Phi EPhi |~ wp e Phi EPhi;
+  pure_step Phi EPhi  : Phii Phi EPhi  |~ wp e Phi EPhi;
 }.
 Global Hint Mode PureStep - ! : typeclass_instances.
 

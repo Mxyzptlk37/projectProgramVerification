@@ -719,6 +719,9 @@ Inductive ctx : (expr -> expr) -> Prop :=
   | Store_ctx_r e : ctx (EStore e)
   | Store_ctx_l v : ctx (fun x => EStore x (EVal v))
   | Free_ctx : ctx EFree
+  | Thow_ctx : ctx EThrow 
+  (* | TryCatch_r_ctx e : ctx (ETryCatch e) *)
+  | TryCatch_l_ctx v : ctx ( fun x => ETryCatch x (EVal v))
   | Id_ctx : ctx (fun x => x)
   | Compose_ctx k1 k2 : ctx k1 -> ctx k2 -> ctx (fun x => k1 (k2 x)).
 
@@ -744,19 +747,29 @@ Ltac inv_big :=
   | H : big_step (ELoad _) _ _ _ |- _ => inv H
   | H : big_step (EStore _ _) _ _ _ |- _ => inv H
   | H : big_step (EFree _) _ _ _ |- _ => inv H
-  | H : big_step (EThrow _) _ _ _ |- _ => inv H
-  | H : big_step (ETryCatch _ _) _ _ _ |- _ => inv H
+  (* | H : big_step (EThrow _) _ _ _ |- _ => inv H
+  | H : big_step (ETryCatch _ _) _ _ _ |- _ => inv H *)
   end.
 
 Lemma big_step_ctx_succes k e v3 h1 h3 :
   ctx k ->
   big_step (k e) h1 (succes v3) h3 <->
   exists v2 h2,
-  big_step e h1 (succes v2) h2 /\
-  big_step (k (EVal v2)) h2 (succes v3) h3. Proof.
+  (big_step e h1 (succes v2) h2 /\
+  big_step (k (EVal v2)) h2 (succes v3) h3) 
+  (* \/ exists e', k = ETryCatch e' /\ big_step e h1 (error v2) h2 /\ big_step (EApp e' (EVal v2)) h2 (succes v3) h3 *)
+  . Proof.
     intros Hk. revert e v3 h1 h3.
   induction Hk; intros e' v3 h1 h3;
-    (split; [intros ?|intros (?&?&?&?)]); inv_big; eauto using big_step.
+    (split; [intros ?|intros (?&?&?&?) ]);  inv_big;
+     (* try(eexists _,_; left);  *)
+    eauto using big_step.
+  - inv H.
+  - inv H0.
+  - inv H.
+    + exists v3, h3. split; eauto using big_step.
+    + exists  admit.
+  -admit.
   - apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?).
     eexists _, _; split; [done|]. apply IHHk1. eauto.
   - apply IHHk1 in H0 as (?&?&?&?).
@@ -860,8 +873,7 @@ Proof. intros. by eapply sepEntails_trans. Qed.
 
 Opaque wp.
 
-Lemma Let_wp Phi x e1 e2 :
+(* Lemma Let_wp Phi x e1 e2 :
   wp e1 (fun vret => wp (subst x vret e2) Phi) |~ wp (ELet x e1 e2) Phi.
 Proof.
-
-Admitted.
+Admitted. *)
