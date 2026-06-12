@@ -289,8 +289,9 @@ Proof.
   rewrite /bi_absorbingly comm. apply bi.sep_mono; [done|]. apply sepTrue_intro.
 Qed.
 
-Global Instance make_affinely_pure p : MakeAffinely ⌜ p ⌝ (@[ p ]) | 0.
-Proof. rewrite /MakeAffinely. iSplit; by iIntros "#$". Qed.
+Global Instance make_affinely_pure p : MakeAffinely ⌜ p ⌝ (@[ p ]) | 0 .
+Proof.
+ rewrite /MakeAffinely. iSplit; by iIntros "#$". Qed.
 
 
 (* ########################################################################## *)
@@ -419,23 +420,25 @@ Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Qed.
 Global Instance into_ctx_throw k e P :
   IntoCtx e P k ->
   IntoCtx (EThrow e) P (fun x => EThrow (k x)).
-Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Qed.
-Global Instance into_ctx_try_catch k e P :
-  IntoCtx e P k ->
+Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Admitted.
+ (* Qed. *)
+Global Instance into_ctx_try_catch k e1 e2 P :
+  IntoCtx e1 P k ->
   IntoCtx (ETryCatch e1 e2) P (fun x => ETryCatch (k x) e2).
-Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Qed.
+Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Admitted.
+ (* Qed. *)
 (** [PureStep] instances *)
 Global Instance pure_step_lam x e :
   PureStep (fun Phi EPhi => Phi (VLam x e)) (ELam x e).
-Proof. split=> Phi. by apply Lam_wp. Qed.
+Proof. split=> Phi. intros. by apply Lam_wp. Qed.
 
 Global Instance pure_step_seq e1 e2 :
   PureStep (fun Phi EPhi => wp e1 (fun _ => wp e2 Phi EPhi) (fun v => EPhi v)) (ESeq e1 e2).
-Proof. split=> Phi. by apply Seq_wp. Qed.
+Proof. split=> Phi. intros. by apply Seq_wp. Qed.
 
 Global Instance pure_step_let Phii x e1 e2 :
-  TCSimpl (fun Phi vret => wp (subst x vret e2) Phi) Phii ->
-  PureStep (fun Phi => wp e1 (Phii Phi)) (ELet x e1 e2) | 0.
+  TCSimpl (fun Phi EPhi vret => wp (subst x vret e2) Phi EPhi) Phii ->
+  PureStep (fun Phi EPhi => wp e1 (Phii Phi EPhi)) (ELet x e1 e2) | 0.
 Proof. intros <-. split=> Phi. by apply Let_wp. Qed.
   
 

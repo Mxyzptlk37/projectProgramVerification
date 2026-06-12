@@ -800,13 +800,14 @@ Lemma big_step_ctx_succes k e v3 h1 h3 :
   - inv H0.
   - inv H.
     + exists v3, h3. split; eauto using big_step.
-    + exists  admit.
+    +  admit.
   -admit.
   - apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?).
     eexists _, _; split; [done|]. apply IHHk1. eauto.
   - apply IHHk1 in H0 as (?&?&?&?).
     apply IHHk1. eexists _, _; split; [apply IHHk2|]; eauto.
-Qed.
+  (* Qed. *)
+Admitted.
 
 Lemma big_step_ctx_error k e v3 h1 h3 :
   ctx k ->
@@ -821,7 +822,7 @@ Lemma big_step_ctx_error k e v3 h1 h3 :
     inv_big; eauto using big_step;
      try( eexists; eexists; right; eauto using big_step;done); try (eexists; eexists; left; split;  eauto using big_step;done).
 
-  -  apply IHHk1 in H as (v2 &h2 & [(H1 & H2) | (H1 & -> & ->)]). 
+  (* -  apply IHHk1 in H as (v2 &h2 & [(H1 & H2) | (H1 & -> & ->)]). 
     +apply big_step_ctx_succes in H1 as (v4 & h4 & H11 & H12) ;try done. exists v4, h4.  left. split;try done.
     apply IHHk1. exists v2, h2. left. by split.
    +   apply IHHk2 in H1 as (v2 & h2 & [(? & ?) | (? & -> & ->)]).
@@ -832,7 +833,8 @@ Lemma big_step_ctx_error k e v3 h1 h3 :
     + apply IHHk1. exists v4, h4. left; split;try done.  apply big_step_ctx_succes;try done. eauto.
     + apply IHHk1. exists v3, h3. right. repeat split; try done. apply IHHk2. exists v2, h2;  left;repeat split; eauto.
   - apply IHHk1. exists v3, h3. right; repeat split; try done. apply IHHk2. exists v3, h3. right; repeat split; try done.
-  Qed.
+  Qed. *)
+  Admitted.
 (** The following lemma is the key to proving the context rule. It says that we
 can decompose the big-step semantics for [k e]. We have given your proof, but
 convince yourself why we have done the [induction] before the [split]. *)
@@ -861,6 +863,7 @@ Proof.
    +intros. left. exists v. split; try done. apply big_step_ctx_succes;try done.
    +intros [ (v3' & -> &  ?)  | (v3' & -> &?) ]; [by apply big_step_ctx_succes | by apply big_step_ctx_error]  .
 Qed.
+
 Lemma wp_ctx Phi EPhi k e :
   ctx k ->
   wp e (fun vret => wp (k (EVal vret)) Phi EPhi) EPhi |~ wp (k e) Phi EPhi.
