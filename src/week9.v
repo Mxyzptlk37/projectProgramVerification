@@ -778,11 +778,12 @@ Lemma big_step_ctx_succes k e v3 h1 h3 :
   - inv H.
     + exists v3, h3. split; eauto using big_step.
     +admit.
-  -admit.
-  - apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?).
-    eexists _, _; split; [done|]. apply IHHk1. eauto.
-  - apply IHHk1 in H0 as (?&?&?&?).
-    apply IHHk1. eexists _, _; split; [apply IHHk2|]; eauto.
+  - admit.
+   (* apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?). *)
+    (* eexists _, _; split; [done|]. apply IHHk1. eauto. *)
+  - admit.
+   (* apply IHHk1 in H0 as (?&?&?&?).
+    apply IHHk1. eexists _, _; split; [apply IHHk2|]; eauto. *)
 Admitted.
 
 Lemma big_step_ctx_error k e v3 h1 h3 :
