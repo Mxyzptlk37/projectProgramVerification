@@ -1,27 +1,32 @@
 
 
 
-
-
-
+\section{Introduction}
 
 \section{Design Decisions}
-We decided to change the result of $big\_step$ to $res$ standing for result instead of $val$.
+We decided to change the result of 
+\lstinline{big_step}
+ to \lstinline{res} standing for result instead of \lstinline{val}.
 This is defined as either a success value or an error value. 
-Thus, our $big\_step$ results in a success with a successful execution of a program and an error in case this is not caught in the program.
+Thus, our \lstinline{big_step} results in a success with a successful execution of a program and an error in case this is not caught in the program.
 This makes sense to us because otherwise you would get exceptions that never terminate and are never shown to the user.
 
 In the case that a function argument is an error we return the error instead of applying the function.
 This makes sense to us as we do not know if the functions would give a reasonable result on the error argument.
-Unfortunatly this does have the consequence that some thing like $EApp 3 (EThrow 7)$ would evaluate in $big\_step$ to $error 7$.
+Unfortunatly this does have the consequence that some thing like \lstinline{EApp 3 (EThrow 7)} would evaluate in \lstinline{big_step} to \lstinline{error 7}.
 
 In the pair case we decided to return the first evaluated error in case an error occurs we think this is more consistent with our choice in
-in the other parts of the $big\_step$. The other option we thougth of was to in the case one error occurs return that one and in the case a pair of errors occurs return an error pair.
-This means for our $Efst$ and $Esnd$ that they do not handle error pairs by taking the error in one of the pairs but return the entire error value, as an pair with an error does not evaluate to a pair.
-This results in some weird error giving programs having an evaluation, for example: $EFst (EThrow 12)$ evaluates to  $error 12$ eventhought there was never a pair involved to take the $snd$ of.
+in the other parts of the \lstinline{big_step}. The other option we thougth of was to in the case one error occurs return that one and in the case a pair of errors occurs return an error pair.
+This means for our \lstinline{Efst} and \lstinline{Esnd} that they do not handle error pairs by taking the error in one of the pairs but return the entire error value, as an pair with an error does not evaluate to a pair.
+This results in some weird error giving programs having an evaluation, for example: \lstinline{EFst (EThrow 12)} evaluates to  \lstinline{error 12} eventhought there was never a pair involved to take the \lstinline{snd} of.
 
-We decided an throw of an error returns the same error. This means that $EThrow (EThrow 5)$ evaluates to $error 5$, but so does 
-$EThrow (ESnd (EThrow 5))$ evaluates to $error 5$.
-\begin{lstlisting}
- test
-\end{lstlisting}
+We decided an throw of an error returns the same error. This means that \lstinline{EThrow (EThrow 5)}
+ evaluates to \lstinline{error 5}, but so does \lstinline{EThrow (ESnd (EThrow 5))} evaluates to \lstinline{error 5}.
+
+\section{Conclusions}
+
+\section{Reflection}
+\subsection{Bas}
+\subsection{Merijn}
+\section{AI use}
+We asked a few questions to AI, but did not recieve any useful answer thus did not use the answers of the AI.
