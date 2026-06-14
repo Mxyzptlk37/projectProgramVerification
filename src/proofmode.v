@@ -438,8 +438,9 @@ Proof. split=> Phi. intros. by apply Seq_wp. Qed.
 
 Global Instance pure_step_let Phii x e1 e2 :
   TCSimpl (fun Phi EPhi vret => wp (subst x vret e2) Phi EPhi) Phii ->
-  PureStep (fun Phi EPhi => wp e1 (Phii Phi EPhi)) (ELet x e1 e2) | 0.
-Proof. intros <-. split=> Phi. by apply Let_wp. Qed.
+  PureStep (fun Phi EPhi => wp e1 (Phii Phi EPhi) EPhi) (ELet x e1 e2) | 0.
+Proof. intros <-. split=> Phi. intros. apply Let_wp. Qed.
+(* Proof. intros <-. split=> Phi. intros. eapply wp_let. Qed. *)
   
 
 (** [pure_step_app] is not an [Instance], but a [Hint Extern] to enable
@@ -450,48 +451,48 @@ because it would otherwise unfold definitions. For example, when considering
 Lemma pure_step_app x e v e' :
   TCSimpl (subst x v e) e' ->
   PureStep (wp e') (EApp (EVal (VLam x e)) (EVal v)).
-Proof. split=> Phi. by apply App_wp. Qed.
+Proof. split=> Phi. intros. by apply App_wp. Qed.
 Global Hint Extern 1 (PureStep _ (EApp (EVal (VLam _ _)) (EVal _))) =>
   notypeclasses refine (pure_step_app _ _ _ _ _) : typeclass_instances.
 
 Global Instance pure_step_op op v1 v2 v :
   TCEq (eval_bin_op op v1 v2) (Some v) ->
-  PureStep (fun Phi => Phi v) (EOp op (EVal v1) (EVal v2)).
-Proof. split=> Phi. by apply Op_wp. Qed.
+  PureStep (fun Phi EPhi => Phi v) (EOp op (EVal v1) (EVal v2)).
+Proof. split=> Phi.  intros. by apply Op_wp. Qed.
 
 Global Instance pure_step_pair v1 v2 :
-  PureStep (fun Phi => Phi (VPair v1 v2)) (EPair (EVal v1) (EVal v2)).
-Proof. split=> Phi. by apply Pair_wp. Qed.
-
+  PureStep (fun Phi EPhi => Phi (VPair v1 v2)) (EPair (EVal v1) (EVal v2)).
+Proof. split=> Phi. intros. by apply Pair_wp. Qed.
+    
 Global Instance pure_step_fst v1 v2 :
-  PureStep (fun Phi => Phi v1) (EFst (EVal (VPair v1 v2))).
-Proof. split=> Phi. by apply Fst_wp. Qed.
-
+  PureStep (fun Phi EPhi => Phi v1) (EFst (EVal (VPair v1 v2))).
+Proof. split=> Phi. intros. by apply Fst_wp. Qed.
+ 
 Global Instance pure_step_snd v1 v2 :
-  PureStep (fun Phi => Phi v2) (ESnd (EVal (VPair v1 v2))).
-Proof. split=> Phi. by apply Snd_wp. Qed.
+  PureStep (fun Phi EPhi => Phi v2) (ESnd (EVal (VPair v1 v2))).
+Proof. split=> Phi. intros.  by apply Snd_wp. Qed.
 
 Global Instance pure_step_if_true e1 e2 :
   PureStep (wp e1) (EIf (EVal (VBool true)) e1 e2).
-Proof. split=> Phi. by apply If_true_wp. Qed.
+Proof. split=> Phi. intros.  by apply If_true_wp. Qed.
 
 Global Instance pure_step_if_false e1 e2 :
   PureStep (wp e2) (EIf (EVal (VBool false)) e1 e2).
-Proof. split=> Phi. by apply If_false_wp. Qed.
+Proof. split=> Phi. intros.  by apply If_false_wp. Qed.
 
 (** We now extend [iApply] and [iAssumption] to automatically use [wp_ctx] and
 framing/weakening. *)
 
 (** The class [NewPost] is used to only apply the bind rule if the postcondition
 is non-trivial (i.e., not [id]). This results in simpler goals. *)
-Class NewPost (k : expr -> expr) (Phi Phi' : val -> sepProp) :=
+Class NewPost (k : expr -> expr) (Phi Phi' EPhi : val -> sepProp) :=
   { new_post e : ctx k -> wp e Phi' EPhi |~ wp (k e) Phi EPhi }.
-Global Hint Mode NewPost ! ! - : typeclass_instances.
+Global Hint Mode NewPost ! ! - - : typeclass_instances.
 
-Global Instance new_post_default k Phi Phi' :
+Global Instance new_post_default k Phi Phi' EPhi :
   TCIf (TCEq k id) (TCEq Phi Phi')
-                   (TCEq (fun vret => wp (k (EVal vret)) Phi) Phi') ->
-  NewPost k Phi Phi' | 10.
+                   (TCEq (fun vret => wp (k (EVal vret)) Phi EPhi) Phi' ) ->
+  NewPost k Phi Phi' EPhi | 10.
 Proof.
   intros [-> ->|<-]; [done|].
   split=> e ?. by apply wp_ctx.
@@ -499,24 +500,24 @@ Qed.
 
 Class NormalizeWP (P : sepProp) (e' : expr) (Phi' EPhi: val -> sepProp) :=
   { normalize_wp : wp e' Phi' EPhi |~ P }.
-Global Hint Mode NormalizeWP ! ! - : typeclass_instances.
+Global Hint Mode NormalizeWP ! ! - -: typeclass_instances.
 
-Global Instance normalize_wp_here e e' k Phi Phi' :
+Global Instance normalize_wp_here e e' k Phi Phi' EPhi :
   TCNoBackTrack (IntoCtx e (TCEq e') k) ->
-  NewPost k Phi Phi' ->
-  NormalizeWP (wp e Phi) e' Phi' | 0.
+  NewPost k Phi Phi' EPhi ->
+  NormalizeWP (wp e Phi EPhi) e' Phi' EPhi| 0.
 Proof. intros [ [?? -> <-] ] [Hpost]. split. by apply Hpost. Qed.
 
-Global Instance normalize_wp_val v Phi e' Phi' :
-  NormalizeWP (Phi v) e' Phi' ->
-  NormalizeWP (wp (EVal v) Phi) e' Phi' | 1.
+Global Instance normalize_wp_val v Phi e' Phi' EPhi :
+  NormalizeWP (Phi v) e' Phi' EPhi ->
+  NormalizeWP (wp (EVal v) Phi EPhi) e' Phi' EPhi| 1.
 Proof. intros [HPhi]. split. by rewrite -Val_wp. Qed.
 
-Global Instance normalize_wp_step e e' k Phii Phi Phi' Phi'' :
+Global Instance normalize_wp_step e e' k Phii Phi Phi' Phi'' EPhi :
   TCNoBackTrack (IntoCtx e (PureStep Phii) k) ->
-  NewPost k Phi Phi' ->
-  NormalizeWP (Phii Phi') e' Phi'' ->
-  NormalizeWP (wp e Phi) e' Phi'' | 10.
+  NewPost k Phi Phi' EPhi ->
+  NormalizeWP (Phii Phi' EPhi) e' Phi'' EPhi ->
+  NormalizeWP (wp e Phi EPhi) e' Phi'' EPhi| 10.
 Proof.
   intros [ [e'' ? -> [He'']] ] [Hpost] [HPhii]; split.
   by rewrite HPhii He'' Hpost.
@@ -551,18 +552,18 @@ Global Hint Extern 10 (WandPost (fun _ => Ex _, _) _ _) =>
 
 (** We now extend [iApply] and [iAssumption] to automatically use [wp_ctx] and
 framing/weakening. *)
-Global Instance from_assumption_wp p e e' Phi Phi' :
-  NormalizeWP (wp e Phi) e' Phi' ->
-  FromAssumption p (wp e' Phi') (wp e Phi) | 2.
+Global Instance from_assumption_wp p e e' Phi Phi' EPhi:
+  NormalizeWP (wp e Phi EPhi) e' Phi' EPhi ->
+  FromAssumption p (wp e' Phi' EPhi) (wp e Phi EPhi) | 2.
 Proof.
   intros [HPhi].
   rewrite /FromAssumption bi.intuitionistically_if_elim. by rewrite HPhi.
 Qed.
 
-Global Instance into_wand_wp p e e' Phi Psi Psi' EPsi' Q :
+Global Instance into_wand_wp p e e' Phi EPhi EPsi Psi Psi' EPsi' Q :
   NormalizeWP (wp e Psi EPsi) e' Psi' EPsi' ->
   WandPost Phi Psi' Q ->
-  IntoWand p false (wp e' Phi) Q (wp e Psi).
+  IntoWand p false (wp e' Phi EPhi) Q (wp e Psi EPsi).
 Proof.
   intros [HPsi] [HQ]. rewrite /IntoWand /= bi.intuitionistically_if_elim.
   apply sepWand_intro. rewrite comm wp_frame. rewrite -HPsi //.

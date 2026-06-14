@@ -728,9 +728,12 @@ Inductive ctx : (expr -> expr) -> Prop :=
   | Store_ctx_r e : ctx (EStore e)
   | Store_ctx_l v : ctx (fun x => EStore x (EVal v))
   | Free_ctx : ctx EFree
+  (* you can evaluate under a throw *)
   | Throw_ctx : ctx EThrow 
+  (* you can evaluate the error handler  *)
   (* | TryCatch_r_ctx e : ctx (ETryCatch e) *)
-  | TryCatch_l_ctx v : ctx ( fun x => ETryCatch x (EVal v))
+  (* you can evaluate under an error handler *)
+  (* | TryCatch_l_ctx v : ctx ( fun x => ETryCatch x (EVal v)) *)
   | Id_ctx : ctx (fun x => x)
   | Compose_ctx k1 k2 : ctx k1 -> ctx k2 -> ctx (fun x => k1 (k2 x)).
 
@@ -756,102 +759,56 @@ Ltac inv_big :=
   | H : big_step (ELoad _) _ _ _ |- _ => inv H
   | H : big_step (EStore _ _) _ _ _ |- _ => inv H
   | H : big_step (EFree _) _ _ _ |- _ => inv H
-  (* | H : big_step (EThrow _) _ _ _ |- _ => inv H
-  | H : big_step (ETryCatch _ _) _ _ _ |- _ => inv H *)
+  | H : big_step (EThrow _) _ _ _ |- _ => inv H
+  | H : big_step (ETryCatch _ _) _ _ _ |- _ => inv H
   end.
 
-Lemma big_step_ctx_succes k e v3 h1 h3 :
+Lemma big_step_ctx k e r3  h1 h3 :
   ctx k ->
-  big_step (k e) h1 (succes v3) h3 <->
-  exists v2 h2,
-  (big_step e h1 (succes v2) h2 /\
-  big_step (k (EVal v2)) h2 (succes v3) h3) 
-  (* \/ exists e', k = ETryCatch e' /\ big_step e h1 (error v2) h2 /\ big_step (EApp e' (EVal v2)) h2 (succes v3) h3 *)
+  big_step (k e) h1 r3 h3 <->
+  (exists v2 h2,
+  big_step e h1 (succes v2) h2 /\
+  big_step (k (EVal v2)) h2 r3 h3)
+  \/  (exists v2 h2,
+  (big_step e h1 (error v2) h2 /\
+  big_step (k (EThrow (EVal v2))) h2 r3 h3))
   . Proof.
-    intros Hk. revert e v3 h1 h3.
+    intros Hk. revert e r3 h1 h3.
   induction Hk; intros e' v3 h1 h3;
-    (split; [intros ?|intros (?&?&?&?) ]);  inv_big;
-     (* try(eexists _,_; left);  *)
-    eauto using big_step.
-  - inv H.
-  - inv H0.
-  - inv H.
-    + exists v3, h3. split; eauto using big_step.
-    +admit.
-  - admit.
-   (* apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?). *)
-    (* eexists _, _; split; [done|]. apply IHHk1. eauto. *)
-  - admit.
-   (* apply IHHk1 in H0 as (?&?&?&?).
-    apply IHHk1. eexists _, _; split; [apply IHHk2|]; eauto. *)
-Admitted.
+    (split; [intros ?|intros [(?&?&?&?)|(?&?&?&?)] ]);  inv_big;
+     try(left; eexists _,_;  eauto using big_step; done);
+     try(right; eexists _,_;  eauto using big_step; done);
+    eauto using big_step .
+    
+   -destruct v3; [right | left];eauto using big_step.
 
-Lemma big_step_ctx_error k e v3 h1 h3 :
-  ctx k ->
-  big_step (k e) h1 (error v3) h3 <->
-  exists v2 h2,
-  big_step e h1 (succes v2) h2 /\
-  big_step (k (EVal v2)) h2 (error v3) h3 \/
-  (big_step e h1 (error v2) h2 /\ v2 = v3 /\ h2 = h3). Proof.
-  intros Hk. revert e v3 h1 h3.
-  induction Hk; intros e' v3 h1 h3;
-    (split; [intros ?|intros (v2 & h2 & [[Hsucc Hctx] | (Herr & -> & ->)])]);
-    inv_big; eauto using big_step;
-     try( eexists; eexists; right; eauto using big_step;done); try (eexists; eexists; left; split;  eauto using big_step;done).
-(* 
-  -  apply IHHk1 in H as (v2 &h2 & [(H1 & H2) | (H1 & -> & ->)]). 
-    +apply big_step_ctx_succes in H1 as (v4 & h4 & H11 & H12) ;try done. exists v4, h4.  left. split;try done.
-    apply IHHk1. exists v2, h2. left. by split.
-   +   apply IHHk2 in H1 as (v2 & h2 & [(? & ?) | (? & -> & ->)]).
-    *exists v2, h2. left; split; try done. apply IHHk1.
-     exists v3, h3. right; repeat split; try done.
-    * exists v3, h3. right; repeat split; try done.
-  - apply IHHk1 in Hctx as (v4 & h4 & [(? & ?) | (? & -> & ->)]).
-    + apply IHHk1. exists v4, h4. left; split;try done.  apply big_step_ctx_succes;try done. eauto.
-    + apply IHHk1. exists v3, h3. right. repeat split; try done. apply IHHk2. exists v2, h2;  left;repeat split; eauto.
-  - apply IHHk1. exists v3, h3. right; repeat split; try done. apply IHHk2. exists v3, h3. right; repeat split; try done.
-  Qed. *)
-  Admitted.
-(** The following lemma is the key to proving the context rule. It says that we
-can decompose the big-step semantics for [k e]. We have given your proof, but
-convince yourself why we have done the [induction] before the [split]. *)
-
-Lemma big_step_ctx k e v3 h1 h3 :
-  ctx k ->
-  big_step (k e) h1 v3 h3 <->
-
-  (exists v3', v3 = (succes v3') /\
-  exists v2 h2,
-  big_step e h1 (succes v2) h2 /\
-  big_step (k (EVal v2)) h2 (succes v3') h3) 
-  \/
-  (exists v3', v3 = (error v3') /\
-  exists v2 h2,
-  big_step e h1 (succes v2) h2 /\
-  big_step (k (EVal v2)) h2 (error v3') h3 \/
-  (big_step e h1 (error v2) h2 /\ v2 = v3' /\ h2 = h3)).
-Proof.
-  intros Hk.
-  destruct v3.
-  -split.
-   + intros.  right. exists v. split;try done. by apply big_step_ctx_error.
-   + intros [(v3' & -> & v2 & h2 & ? & ?) | (v3' & -> & v2 & h2 & [(?&?) | (?&-> & ->)] )];[apply big_step_ctx_succes |apply big_step_ctx_error..]; try done; [exists v2, h2 .. | exists v3', h3]; [by split | left; by split | right ; by split]. 
-  -split.
-   +intros. left. exists v. split; try done. apply big_step_ctx_succes;try done.
-   +intros [ (v3' & -> &  ?)  | (v3' & -> &?) ]; [by apply big_step_ctx_succes | by apply big_step_ctx_error]  .
-Qed.
+   - apply IHHk1 in H as [(?&?&?&?)| (?&?&?&?)].
+     + apply IHHk2 in H as [(?&?&?&?)|(?&?&?&?)];
+      [left| right]; exists x2,x3; split; try done; apply IHHk1; left; exists x, x0; split; try done.
+     + apply IHHk2 in H as [(?&?&?&?)|(?&?&?&?)];
+      [left| right]; exists x2,x3; split; try done; apply IHHk1; right; exists x, x0; split; try done.
+  - apply IHHk1 in H0 as [(?&?&?&?)|(?&?&?&?)].
+    +apply IHHk1. left; exists x2, x3;split;try done; apply IHHk2; left; exists x, x0. by split.
+    +apply IHHk1. right; exists x2, x3;split;try done ;  apply IHHk2. left; exists x, x0. split; try done.
+  - apply IHHk1 in H0 as [(?&?&?&?)|(?&?&?&?)].
+    +apply IHHk1. left; exists x2, x3;split;try done; apply IHHk2; right; exists x, x0. by split.
+    +apply IHHk1. right; exists x2, x3;split;try done ;  apply IHHk2. right; exists x, x0. split; try done.
+  Qed.
 
 Lemma wp_ctx Phi EPhi k e :
   ctx k ->
-  wp e (fun vret => wp (k (EVal vret)) Phi EPhi) EPhi |~ wp (k e) Phi EPhi.
+  wp e (fun vret => wp (k (EVal vret)) Phi EPhi) (fun vret => wp (k (EThrow (EVal vret))) Phi EPhi) |~ wp (k e) Phi EPhi.
 Proof. 
 intros Hk h Hwp hf Hdisj.
-destruct (Hwp hf Hdisj) as (v2 & h2 & Hdisj2 & [(? & Hwp2) | (? &?)]).
-- destruct (Hwp2 hf Hdisj2) as (v3 & h3 & Hdisj3 & [(?&?) | (?&?)]);exists v3, h3; split; try done; [left | right]; split; try done; apply big_step_ctx; try done; [left | right] ; exists v3; split; try done.
- +    exists v2, (union h2 hf); by split.
- +   exists v2, (union h2 hf). left. by split.
-- exists v2, h2; split;try done. right. split;try done.
- + apply big_step_ctx; try done. right. exists v2. split;try done. exists v2, (union h2 hf). right. by repeat split.
+destruct (Hwp hf Hdisj) as (v2 & h2 & Hdisj2 & [(?&?)|(?&?)]). 
+
+-  destruct (H0 hf Hdisj2) as (v3 & h3 & Hdisj3 & [(?&?) | (?&?)]).
+ + exists v3, h3. split; try done. left. split; try done.    apply big_step_ctx; try done. left.  
+  exists v2, (union h2 hf). split; try done.
+ + exists v3, h3. split; try done. right. split; try done.    apply big_step_ctx; try done. left.  
+  exists v2, (union h2 hf). split; try done.
+-  destruct (H0 hf Hdisj2) as (v3 & h3 & Hdisj3 & [(?&?) | (?&?)]); exists v3, h3; split; try done; [left|right]; split; try done;    apply big_step_ctx; try done; right;  
+  exists v2, (union h2 hf); split; try done.
 Qed.
   
 
