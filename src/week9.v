@@ -777,6 +777,7 @@ Lemma big_step_ctx_succes k e v3 h1 h3 :
   - inv H0.
   - inv H.
     + exists v3, h3. split; eauto using big_step.
+    +admit.
   -admit.
   - apply IHHk1 in H as (?&?&?&?). apply IHHk2 in H as (?&?&?&?).
     eexists _, _; split; [done|]. apply IHHk1. eauto.
@@ -880,16 +881,18 @@ Lemma sepEntails_trans' (P Q R : sepProp) :
 Proof. intros. by eapply sepEntails_trans. Qed.
 
 (** Make [wp] opaque to ensure you do not accidentally unfold it. *)
-
+Opaque wp.
 Lemma Let_wp Phi EPhi x e1 e2 :
   wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) EPhi |~ wp (ELet x e1 e2) Phi EPhi.
 Proof.
-   unfold ELet,wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H3&[(H4&H5)|(H4&H5)]).
-   - exists v,h3. split.
-     + done.
-     + left. eapply sepEntails_trans'.
-       * intros H6 H7.
-Admitted.
+  unfold ELet. eapply sepEntails_trans'.
+  - eapply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e)). eapply App_r_ctx.
+  - apply wp_mono. intros vret. eapply sepEntails_trans'.
+    + apply (wp_ctx Phi EPhi (fun e => EApp e (EVal vret))). eapply App_l_ctx.
+    + eapply sepEntails_trans'.
+      * apply Lam_wp.
+      * apply App_wp.
+Qed.
 
 (* we are looking for an element in right nested pairs, "vipl" ((value,index), pair list) is here ((val to find,index nat),(head, next pair))
  where the pairs are nested like (a,(b,(c,d))) where a,b,c are values and d is the identity lambda it returns the index if it is found else error*)
@@ -900,14 +903,17 @@ Admitted.
  Definition tail := ESnd (ESnd (EVar "vipl")).
  Definition final := ELam "x" (EVar "x").
 (*sub programs*)
- Definition rec_case := EApp (EVar "Search") (EPair (EPair value (EOp AddOp index (EVal (VNat 1)))) tail).
+ Definition rec_case := EApp (EVar "Find") (EPair (EPair value (EOp AddOp index (EVal (VNat 1)))) tail).
  Definition not_error := (EIf (EOp EqOp value head)
                            index (*return index if value is found*)
                            rec_case
                          ).
  (*program*)
- Definition Search := ERec "Search" "vipl" 
+ Definition Find := ERec "Find" "vipl" 
     (EIf (EOp EqOp final head) 
       (EThrow head) (*throw error when at end of list*)
       not_error
     ).
+
+
+
