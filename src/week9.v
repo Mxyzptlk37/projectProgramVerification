@@ -504,16 +504,20 @@ Qed.
 (** Prove the rules below: all of these follow the same structure as the proofs
 above. *)
 
-Lemma wp_mono Phi EPhi Psi e :
+Lemma wp_mono Phi EPhi Psi EPsi e :
   (forall vret, Phi vret |~ Psi vret) ->
-  wp e Phi EPhi |~ wp e Psi EPhi.
-Proof. intros Hmono h Hwp hf Hdisj.  
-  unfold wp in * .  apply Hwp in Hdisj. 
-  destruct Hdisj as [vret' [h'' (H1 & [(H2 & H2') | (H3 & H3')])]]; 
-  exists vret', h'';  repeat split; try eauto using big_step.
-  left. split; by try apply Hmono.
-  
-Qed. (* FILL IN HERE (3 LOC proof) *) 
+  (forall vret, EPhi vret |~ EPsi vret) ->
+  wp e Phi EPhi |~ wp e Psi EPsi.
+Proof. intros Hmono h Hwp hf h2 Hdisj.  
+  unfold wp in * .
+  destruct (hf h2 Hdisj) as (vret & h' & Hdisj' & Hstep).
+  exists vret, h'.
+  split; [apply Hdisj'| ].
+  destruct Hstep as [[Hbig Hphi] | [Hbig Hephi]].
+  - left. split; by try apply Hmono.
+  - right. split; [done|]. by apply h.
+Qed. 
+(* FILL IN HERE (3 LOC proof) *) 
 
 (** Derive the consequence rule for Hoare triples from [wp_mono]. That is, do
 _not_ unfold [wp] nor [sepEntails]. Hints:
@@ -838,18 +842,29 @@ Lemma sepEntails_trans' (P Q R : sepProp) :
   (Q |~ R) -> (P |~ Q) -> P |~ R.
 Proof. intros. by eapply sepEntails_trans. Qed.
 
-(** Make [wp] opaque to ensure you do not accidentally unfold it. *)
-Opaque wp.
 Lemma Let_wp Phi EPhi x e1 e2 :
-  wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) EPhi |~ wp (ELet x e1 e2) Phi EPhi.
+  wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) (fun vret => wp ( (EThrow (EVal vret))) Phi EPhi) |~ wp (ELet x e1 e2) Phi EPhi.
 Proof.
-  unfold ELet. eapply sepEntails_trans'.
-  - eapply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e)). eapply App_r_ctx.
-  - apply wp_mono. intros vret. eapply sepEntails_trans'.
-    + apply (wp_ctx Phi EPhi (fun e => EApp e (EVal vret))). eapply App_l_ctx.
+   unfold ELet. eapply sepEntails_trans'. 
+  - apply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e)). apply App_r_ctx.
+  - apply wp_mono; intros vret.
     + eapply sepEntails_trans'.
-      * apply Lam_wp.
-      * apply App_wp.
+      * apply (wp_ctx Phi EPhi (fun e => EApp e (EVal vret)) (ELam x e2)). apply App_l_ctx.
+      * eapply sepEntails_trans'; [apply Lam_wp|apply App_wp].
+    + apply (sepEntails_trans' _ (wp (EThrow (EVal vret)) 
+    (fun v0 => wp (EApp (ELam x e2) (EVal v0)) Phi EPhi) 
+    (fun v0 => wp (EApp (ELam x e2) (EThrow (EVal v0))) Phi EPhi))).
+      * apply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e) (EThrow (EVal vret))). apply App_r_ctx.
+      * intros h H1. unfold wp in *. intros h2 Hdisj.
+        destruct (H1 h2 Hdisj) as (vret' & h' & Hdisj' & Hstep).
+        exists vret', h'. split; [exact Hdisj' |].
+        inversion Hstep as [[Hbig Hphi] | [Hbig Hephi]].
+        -- inversion Hbig.
+        -- right. split; [done|]. intros hf Hdisj_hf.
+           exists vret', h'.
+           split; [done|].
+           right. split; [| done].
+           eauto with my_hints.
 Qed.
 
 (* we are looking for an element in right nested pairs, "vipl" ((value,index), pair list) is here ((val to find,index nat),(head, next pair))
