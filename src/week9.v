@@ -948,6 +948,33 @@ Proof.
                      +++ simpl. eauto with my_hints.
                  --- eauto with my_hints.
 Qed. 
+
+
 (*predicates*)
+Fixpoint is_list (xs : list nat) (v : val) : Prop :=
+match xs with
+| nil => v = VNat 0
+| x :: xs' =>
+    exists tail,
+      v = VPair (VNat x) tail /\
+      is_list xs' tail /\ not (Nat.eq x 0)
+end.
 
+Fixpoint find_index (v : nat) (xs : list nat) : option nat :=
+match xs with
+| nil => None
+| x :: xs' =>
+    if Nat.eqb v x then Some 1
+    else match find_index v xs' with
+         | Some k => Some (S k)
+         | None => None
+         end
+end.
 
+(*[is_list xs l ** v<>0 ] EApp
+    (EApp Find_Safe (EVal (VNat v)))
+    l [r.(find_index v xs =some k)->k/\(find_index(v,xs)=None)->r=0]*)
+
+(*[is_list xs l ** v<>0 ] EApp
+    (EApp Find_Safe (EVal (VNat v)))
+    l [r.(find_index v xs =some k)-> succes kk/\(find_index(v,xs)=None)->error v]*)
