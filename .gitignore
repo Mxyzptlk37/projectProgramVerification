@@ -1,6 +1,7 @@
 .lia.cache
 .library.aux
 .Makefile.coq.d
+src/notes.txt
 .project1.aux
 library.glob
 library.vo[ks]
