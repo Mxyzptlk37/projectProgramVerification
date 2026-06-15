@@ -874,19 +874,80 @@ Qed.
  Definition index := ESnd (EFst (EVar "vipl")).
  Definition head := EFst (ESnd (EVar "vipl")).
  Definition tail := ESnd (ESnd (EVar "vipl")).
- Definition final := ELam "x" (EVar "x").
+ Definition final := EVal (VNat 0).
 (*sub programs*)
+ Definition is_end := EOp EqOp final head.
+ Definition is_found := EOp EqOp value head.
  Definition rec_case := EApp (EVar "Find") (EPair (EPair value (EOp AddOp index (EVal (VNat 1)))) tail).
- Definition not_error := (EIf (EOp EqOp value head)
+ Definition not_error := (EIf is_found
                            index (*return index if value is found*)
-                           rec_case
+                           rec_case (*go to recursive case other wise*)
                          ).
  (*program*)
  Definition Find := ERec "Find" "vipl" 
-    (EIf (EOp EqOp final head) 
-      (EThrow head) (*throw error when at end of list*)
+    (EIf is_end 
+      (EThrow value) (*throw error when at end of list*)
       not_error
     ).
+(*wrapper*)
+Definition Find_Safe :=
+  ELam "v" (
+    ELam "list" (
+      ETryCatch 
+        (EApp Find (EPair (EPair (EVar "v") (EVal (VNat 1))) (EVar "list")))
+        (ELam "w" (EVal (VNat (0))))
+    )
+  ).
 
+(*test values*)
+Definition my_list :=
+  EPair
+    (EVal (VNat 4))
+    (EPair
+        (EVal (VNat 9))
+        (EVal (VNat 0))).
+
+Definition program :=
+  EApp
+    (EApp Find_Safe (EVal (VNat 9)))
+    my_list.
+
+Lemma test_program :
+  big_step program NatMap.empty (succes (VNat 2)) NatMap.empty.
+Proof.
+  unfold program, Find_Safe, my_list.
+  eapply App_big_step.
+  - eauto with my_hints.
+  - eauto with my_hints.
+  - simpl. eapply TryCatch_succes_big_step, AppRec_big_step.
+    + eauto with my_hints.
+    + eauto with my_hints.
+    + simpl. eapply If_big_step_false.
+      * eauto with my_hints.
+      * eapply If_big_step_false. 
+        -- eapply Op_big_step;eauto with my_hints.
+        -- eapply AppRec_big_step.
+           ++ eapply Pair_big_step.
+              ** eauto with my_hints.
+              ** eapply Pair_big_step.
+                 --- eapply Op_big_step.
+                     +++ eauto with my_hints.
+                     +++ eauto with my_hints.
+                     +++ simpl. eauto with my_hints.
+                 --- eauto with my_hints. 
+           ++ eauto with my_hints.
+           ++ simpl. eapply If_big_step_false.
+              ** eapply Op_big_step. 
+                 --- eauto with my_hints.
+                 --- eauto with my_hints.
+                 --- simpl. eauto with my_hints.   
+              ** eapply If_big_step_true.
+                 --- eapply Op_big_step. 
+                     +++ eauto with my_hints.
+                     +++ eauto with my_hints.
+                     +++ simpl. eauto with my_hints.
+                 --- eauto with my_hints.
+Qed. 
+(*predicates*)
 
 
