@@ -1,39 +1,4 @@
-(** * Lecture 9: Separation logic (Hoare triples and weakest preconditions) *)
 From pv Require Export week8.
-
-(* REMINDER:
-
-          #####################################################
-          ###  PLEASE DO NOT DISTRIBUTE SOLUTIONS PUBLICLY  ###
-          #####################################################
-
-*)
-
-(* ########################################################################## *)
-(** * Introduction *)
-(* ########################################################################## *)
-
-(** See the file week9.md in the repository for the theoretical background
-of this lecture. *)
-
-
-(* ########################################################################## *)
-(** * Extended call-by-value lambda calculus with references *)
-(* ########################################################################## *)
-
-(** We extend our call-by-value lambda calculus with references from week 6 with
-pairing, recursive functions, sequencing, and a free operation. The (informal)
-grammar of the extended language is as follows:
-
-  Values:        v ::= ... | rec f x => e | (v1,v2)
-  Expressions:   e ::= ... | rec f x => e | (e1,e2) | fst e | snd e
-                           | e1; e2 | free e
-
-We give a big-step operational semantics to this language, which we will use
-to define the semantics/model of weakest preconditions/Hoare triples. The
-definition of the language follows the usual recipe: We define the syntax,
-substitution, and the big-step operational semantics. *)
-
 Inductive bin_op :=
   | AddOp
   | SubOp
@@ -150,7 +115,6 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (error v) h3 ->
      big_step (EOp op e1 e2) h1 (error v) h3
-
   | Pair_big_step h1 h2 h3 e1 e2 v1 v2 :
      big_step e2 h1 (succes v2) h2 ->
      big_step e1 h2 (succes v1) h3 ->
@@ -174,7 +138,6 @@ Inductive big_step : expr -> heap -> res -> heap -> Prop :=
   | Snd_error_big_step h1 h2 e v :
      big_step e h1 (error v) h2 ->
      big_step (ESnd e) h1 (error v) h2
-
   | If_big_step_true h1 h2 h3 e1 e2 e3 r :
      big_step e1 h1 (succes (VBool true)) h2 ->
      big_step e2 h2 r h3 ->
@@ -352,41 +315,12 @@ Proof.
   eapply TryCatch_error_big_step;eauto with my_hints.
 Qed.
   
-
-
-
-
-(* ########################################################################## *)
-(** * Hoare triples/weakest preconditions *)
-(* ########################################################################## *)
-
-(** In week 8, we defined the propositions [sepProp] of separation logic as
-heap predicates. We carried out that formalization abstractly. Instead of fixing
-the type of values [V], we made [sepProp V] parametric in it. Since we define
-weakest preconditions and Hoare triples for a concrete language, we fix the
-value type with the types of values [val] of our language. We do that by
-defining a notation [sepProp] that shadows the [sepProp] from [week8.v]. *)
-
 Notation sepProp := (sepProp val).
 
-(** We defined Hoare triples directly (as a shallow embedding) in the lecture
-notes. In Rocq, we do that in two steps. First, we define weakest preconditions,
-and in the second step use that to define Hoare triples. This approach makes our
-proofs more concise since weakest preconditions are easier to reason about.
+Global Hint Extern 0 (disjoint _ _) =>
+  apply disjoint_comm; assumption : core.
 
-Recall that the intuitive semantics (ignoring frame quantification) of the Hoare
-triple [hoare P e Phi] is: If the precondition [P] holds for the initial heap,
-then the expression [e] results in a value [v], such that [Phi v] holds for the
-final heap.
-
-The weakest precondition [wp e Phi] does away with the precondition [P].
-Instead, [wp e Phi] is a [sepProp], i.e., a heap predicate instead of a [Prop].
-Intuitively, [wp e Phi] describes the initial heaps so that [e] results in a
-value [v], and [Phi v] holds for the final heap (again, ignoring frame
-quantification). Hoare triples are then defined using entailment as
-[P |~ wp e Phi]. You should convince yourself that the semantics of Hoare
-triples via weakest preconditions is the same as the direct-style semantics
-that we have given in the lecture notes. *)
+(*weakest pre condition and related rules*)
 
 Definition wp (e : expr) (Phi EPhi: val -> sepProp)  : sepProp := fun h =>
   forall hf, disjoint h hf ->
@@ -397,6 +331,7 @@ Definition wp (e : expr) (Phi EPhi: val -> sepProp)  : sepProp := fun h =>
       (big_step e (union h hf) (error vret) (union h' hf) /\
       EPhi vret h')).
 
+(*wp rules for values, opperations and sequencing*)
 Lemma Val_wp Phi EPhi v :
   Phi v |~ wp (EVal v) Phi EPhi.
 Proof.
@@ -405,74 +340,24 @@ Proof.
   econstructor;[..|done]. repeat econstructor.
 Qed.
 
-Lemma Throw_wp Phi EPhi e : (* Primitive rule *)
-  wp e EPhi EPhi |~ wp (EThrow e) Phi EPhi.
+Lemma Op_wp Phi EPhi op v1 v2 v :
+  eval_bin_op op v1 v2 = Some v ->
+  Phi v |~ wp (EOp op (EVal v1) (EVal v2)) Phi EPhi.
 Proof.
-  unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[(H3& H4) | (H3& H4)]);
-  exists v; exists h3; split; try done;right; split; try done; [by apply Throw_big_step|by apply Throw_error_big_step].
+  intros Hop h HPhi hf Hdisj. exists v, h. eauto using big_step.
 Qed.
 
-Lemma Throw_Val_wp Phi EPhi v : (* Can be derived from [Val_wp] and [Throw_wp] *)
-  EPhi v |~ wp (EThrow (EVal v)) Phi EPhi.
-Proof. eapply sepEntails_trans. 
-  -eapply Val_wp.
-  -eapply Throw_wp.
-Qed. 
-
-
-
-Lemma TryCatch_wp Phi EPhi e1 e2 :
-  wp e1 Phi (fun w => wp (EApp e2 (EVal w)) Phi EPhi)
-  |~ wp (ETryCatch e1 e2) Phi EPhi.
-Proof.
-  unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[(H3& H4) | (H3& H4)]).
-  - exists v; exists h3; split; [done|].
-    left. split; by try apply TryCatch_succes_big_step.
-  - apply H4 in H2 as (v2&h4&H5&[(H6& H7) | (H6& H7)]);
-    exists v2;exists h4;split;try done;[left|right]; split;
-    by try eapply TryCatch_error_big_step.
+Lemma Seq_wp Phi EPhi e1 e2 :
+  wp e1 (fun _ => wp e2 Phi EPhi) EPhi |~ wp (ESeq e1 e2) Phi EPhi.
+Proof. unfold "|~", wp . intros h Hwp hf Hdisj. specialize Hwp with hf.
+   apply Hwp in Hdisj as [vret' [h'' (H1 & [(H2 & H3)|(H2 & H3)] )]].
+   -specialize H3 with hf;
+   apply H3 in H1 as [vret [h' (Hx & [(Hy & Hz)|(Hy & Hz)])]];
+    exists vret, h';repeat split; eauto using big_step.
+  - exists vret', h'';repeat split; eauto using big_step.
 Qed.
 
-
-Definition hoare (P : sepProp) (e : expr) (Phi EPhi : val -> sepProp) : Prop :=
-  P |~ wp e Phi EPhi.
-
-
-(** Second, we derive the Hoare rule from the weakest precondition rule. *)
-
-Lemma Val_hoare v :
-  hoare EMP (EVal v) (fun vret => @[ vret = v ]) (fun vret => @[ vret = v ]).
-Proof.
-  unfold hoare.
-  eapply sepEntails_trans; [|apply Val_wp].
-  by apply sepPure_intro.
-Qed.
-
-(** We now prove the frame rule for weakest preconditions. This rule says
-that we can move a proposition [R] into the postcondition. *)
-
-(** The proof is a bit subtle, as we need to use properties about [union] and
-[disjoint] (from the library file) many times. To make life a little bit easier,
-we define a hint that automatically applies [disjoint_comm]. We add this hint
-with level 0 to the hint database [core] so that [done] and [by] use it. *)
-
-Global Hint Extern 0 (disjoint _ _) =>
-  apply disjoint_comm; assumption : core.
-(* Lemma wp_frame Phi R e :
-  wp e Phi ** R |~ wp e (fun vret => Phi vret ** R).
-Proof.
-  intros h (h1 & h2 & -> & Hdisj & Hwp & HR) hf Hdisj'.
-  (** [apply lemma in hyp as intro_pat] often comes in handy. *)
-  apply disjoint_union in Hdisj' as [??].
-  destruct (Hwp (union h2 hf)) as (vret & h' & Hdisj' & Hbig & HPhi).
-  { by apply disjoint_comm, disjoint_union. }
-  apply disjoint_comm, disjoint_union in Hdisj' as [??].
-  exists vret, (union h' h2). split.
-  { by apply disjoint_union. }
-  split.
-  { by rewrite <-!union_assoc. }
-  by exists h', h2.
-Qed. *)
+(*structural wp rules*)
 Lemma wp_frame Phi EPhi R e :
   wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R) (fun vret => EPhi vret ** R).
 Proof.
@@ -546,43 +431,35 @@ Proof. intros Hmono h Hwp hf h2 Hdisj.
   - left. split; by try apply Hmono.
   - right. split; [done|]. by apply h.
 Qed. 
-(* FILL IN HERE (3 LOC proof) *) 
 
-(** Derive the consequence rule for Hoare triples from [wp_mono]. That is, do
-_not_ unfold [wp] nor [sepEntails]. Hints:
-
-- Start your proof with [unfold hoare]
-- You need to [eapply] the lemma [sepEntails_trans] multiple times. *)
-
-Lemma Seq_wp Phi EPhi e1 e2 :
-  wp e1 (fun _ => wp e2 Phi EPhi) EPhi |~ wp (ESeq e1 e2) Phi EPhi.
-Proof. unfold "|~", wp . intros h Hwp hf Hdisj. specialize Hwp with hf.
-   apply Hwp in Hdisj as [vret' [h'' (H1 & [(H2 & H3)|(H2 & H3)] )]].
-   -specialize H3 with hf;
-   apply H3 in H1 as [vret [h' (Hx & [(Hy & Hz)|(Hy & Hz)])]];
-    exists vret, h';repeat split; eauto using big_step.
-  - exists vret', h'';repeat split; eauto using big_step.
+(*wp rules for errors*)
+Lemma Throw_wp Phi EPhi e : (* Primitive rule *)
+  wp e EPhi EPhi |~ wp (EThrow e) Phi EPhi.
+Proof.
+  unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[(H3& H4) | (H3& H4)]);
+  exists v; exists h3; split; try done;right; split; try done; [by apply Throw_big_step|by apply Throw_error_big_step].
 Qed.
 
-Lemma Seq_wp_error 
+Lemma Throw_Val_wp Phi EPhi v : (* Can be derived from [Val_wp] and [Throw_wp] *)
+  EPhi v |~ wp (EThrow (EVal v)) Phi EPhi.
+Proof. eapply sepEntails_trans. 
+  -eapply Val_wp.
+  -eapply Throw_wp.
+Qed. 
 
-(** Derive the consequence rule for Hoare triples from [Seq_wp]. That is, do
-_not_ unfold [wp] nor [sepEntails]. Hints:
+Lemma TryCatch_wp Phi EPhi e1 e2 :
+  wp e1 Phi (fun w => wp (EApp e2 (EVal w)) Phi EPhi)
+  |~ wp (ETryCatch e1 e2) Phi EPhi.
+Proof.
+  unfold sepEntails, wp. intros h1 H1 h2 H2. apply H1 in H2 as (v&h3&H2&[(H3& H4) | (H3& H4)]).
+  - exists v; exists h3; split; [done|].
+    left. split; by try apply TryCatch_succes_big_step.
+  - apply H4 in H2 as (v2&h4&H5&[(H6& H7) | (H6& H7)]);
+    exists v2;exists h4;split;try done;[left|right]; split;
+    by try eapply TryCatch_error_big_step.
+Qed.
 
-- Start your proof with [unfold hoare]
-- You need to [eapply] the lemma [sepEntails_trans] multiple times. *)
-
-
-(* FILL IN HERE (4 LOC proof) *) 
-
-(** The proofs of most of the rules below are similar to each other. So if these
-exercises take too much time to complete, it is recommended to continue with the
-proof rules for heap operations below.
-
-For the rules below, we leave out the Hoare version. You can try to write those
-down and derive them yourself. *)
-
-(* Set Ltac Debug. *)
+(*wp rules for lambdas and aplications*)
 Lemma App_wp Phi EPhi x e v :
   wp (subst x v e) Phi EPhi |~ wp (EApp (EVal (VLam x e)) (EVal v)) Phi EPhi.
 Proof. unfold wp. intros h H hf Hdisj. specialize H with hf as Hhf.
@@ -611,6 +488,7 @@ Proof.
    unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.  
 Qed.
 
+(*wp rules for pairs*)
 Lemma Pair_wp Phi EPhi v1 v2 :
   Phi (VPair v1 v2) |~ wp (EPair (EVal v1) (EVal v2)) Phi EPhi.
 Proof.
@@ -628,7 +506,7 @@ Lemma Snd_wp Phi EPhi v1 v2 :
 Proof. 
   unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
 Qed. 
-
+(*wp rules for if*)
 Lemma If_true_wp Phi EPhi e2 e3 :
   wp e2 Phi EPhi |~ wp (EIf (EVal (VBool true)) e2 e3) Phi EPhi.
 Proof.
@@ -644,11 +522,17 @@ Proof.  unfold wp. intros h1 H1 h2 H2.
  exists vret; exists h'; split; eauto with my_hints.
 Qed. 
 
+Lemma If_throw_wp Phi EPhi v e2 e3 :
+   EPhi v
+  |~ wp (EIf (EThrow (EVal v)) e2 e3) Phi EPhi.
+Proof.
+  intros h1 H1 h2 H2.
+  exists v, h1; split; [apply H2 | right]; split; [|done].
+  eapply If_error_big_step, Throw_big_step, Val_big_step.
+Qed.
 
-(* ########################################################################## *)
-(** * Proof rules for heap operations *)
-(* ########################################################################## *)
 
+(*wp rules for heap operations*)
 Lemma Store_wp l v w EPhi:
   l ~> v |~ wp (EStore (EVal (VLoc l)) (EVal w))
                (fun vret => @[ vret = VLoc l ] ** l ~> w)
@@ -656,17 +540,12 @@ Lemma Store_wp l v w EPhi:
 Proof.
   intros h Hl hf Hdisj.
   unfold points_to in Hl; subst h.
-
-  (** It is always a good idea to start your proof by simplifying the
-  hypotheses involving disjointness. *)
   apply disjoint_singleton in Hdisj.
-
   exists (VLoc l), (singleton l w). split.
   - by apply disjoint_singleton.
   -left.
   split.
-  { (** We need to get the resulting heap in the right shape so that the big
-    step rule fits. We use [replace] and [map_solver] to achieve that. *)
+  { 
     replace (union (singleton l w) hf) with
       (insert l w (union (singleton l v) hf)) by map_solver.
     eapply Store_big_step; [eapply Val_big_step..|].
@@ -676,17 +555,6 @@ Proof.
   split; [apply NatMap.disjoint_empty|].
   by split.
 Qed.
-
-
-
-(* ########################################################################## *)
-(** * Exercise: Proof rules for heap operations *)
-(* ########################################################################## *)
-
-(** Prove the weakest precondition rules for load, alloc, and free. These proofs
-follow roughly the same pattern as the proof of [Store_wp] above, so make sure
-you have stepped through [Store_wp] carefully. You will need to use plenty of
-lemmas about finite maps from the library. *)
 
 Lemma Load_wp l v :
   l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v) (fun vret => @[ vret = v ] ** l ~> v) .
@@ -721,32 +589,7 @@ Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
     
 Qed.
 
-
-
-
-
-
-
-
-
-
-
-(* ########################################################################## *)
-(** * Exercise: Context rule *)
-(* ########################################################################## *)
-
-(** Rules like [Load_wp] and [Store_wp] can only be used if their argument are
-exactly values. They cannot be used if the argument is a compound expression,
-say [ELoad (ELoad ...)]. To address that issue, we prove the "context rule":
-
-  wp e (fun vret => wp (k (EVal vret)) Phi) |~ wp (k e) Phi.
-
-This rule says that giving an evaluation context [k], if we want to prove a WP
-for [k e], we can first prove a WP for [e].
-
-We define evaluation contexts in the same way as we have done in week 6, but add
-constructors for the new operations. *)
-
+(*context definitions and rules*)
 Inductive ctx : (expr -> expr) -> Prop :=
   | App_r_ctx e : ctx (EApp e)
   | App_l_ctx v : ctx (fun x => EApp x (EVal v))
@@ -765,8 +608,10 @@ Inductive ctx : (expr -> expr) -> Prop :=
   | Free_ctx : ctx EFree
   (* you can evaluate under a throw *)
   | Throw_ctx : ctx EThrow 
+  (* you can evaluate the error handler  *)
+  (* | TryCatch_r_ctx e : ctx (ETryCatch e) *)
   (* you can evaluate under an error handler *)
-  | TryCatch_l_ctx e: ctx ( fun x  => ETryCatch x e)
+  (* | TryCatch_l_ctx v : ctx ( fun x => ETryCatch x (EVal v)) *)
   | Id_ctx : ctx (fun x => x)
   | Compose_ctx k1 k2 : ctx k1 -> ctx k2 -> ctx (fun x => k1 (k2 x)).
 
@@ -812,10 +657,7 @@ Lemma big_step_ctx k e r3  h1 h3 :
      try(left; eexists _,_;  eauto using big_step; done);
      try(right; eexists _,_;  eauto using big_step; done);
     eauto using big_step .
-  (* -inversion H;simplify_eq. left. exists v, h3. eauto using big_step. *)
-    
    -destruct v3; [right | left];eauto using big_step.
-
    - apply IHHk1 in H as [(?&?&?&?)| (?&?&?&?)].
      + apply IHHk2 in H as [(?&?&?&?)|(?&?&?&?)];
       [left| right]; exists x2,x3; split; try done; apply IHHk1; left; exists x, x0; split; try done.
@@ -844,26 +686,9 @@ destruct (Hwp hf Hdisj) as (v2 & h2 & Hdisj2 & [(?&?)|(?&?)]).
 -  destruct (H0 hf Hdisj2) as (v3 & h3 & Hdisj3 & [(?&?) | (?&?)]); exists v3, h3; split; try done; [left|right]; split; try done;    apply big_step_ctx; try done; right;  
   exists v2, (union h2 hf); split; try done.
 Qed.
-(** Our language does not have let-expressions as a built-in. We define those
-in terms of lambdas. *)
 
-
-
-(** You should derive the WP and Hoare rule for let expressions [Let_wp] and
-[Let_hoare]. In these proofs, it will come in handy to use the version
-[sepEntails_trans'] of the transitivity lemma with the order of the premises
-swapped. Specifically, the following pattern is often handy:
-
-  eapply sepEntails_trans'.
-  { eapply (* some lemma(s) *). }
-  (* continue proof *)
-
-Or
-
-  eapply sepEntails_trans'; [eapply (* some lemma(s) *)|].
-  (* continue proof *)
-*)
-
+(*sepentails with diffrent order and let rules*)
+  
 Lemma sepEntails_trans' (P Q R : sepProp) :
   (Q |~ R) -> (P |~ Q) -> P |~ R.
 Proof. intros. by eapply sepEntails_trans. Qed.
@@ -892,28 +717,21 @@ Proof.
            right. split; [| done].
            eauto with my_hints.
 Qed.
-  
-(* Lemma wp_mono_old Phi EPhi Psi e :
-  (forall vret, Phi vret |~ Psi vret) ->
-  wp e Phi EPhi |~ wp e Psi EPhi.
-Proof. intros Hmono h Hwp hf Hdisj.  
-  unfold wp in * .  apply Hwp in Hdisj. 
-  destruct Hdisj as [vret' [h'' (H1 & [(H2 & H2') | (H3 & H3')])]]; 
-  exists vret', h'';  repeat split; try eauto using big_step.
-  left. split; by try apply Hmono.
-  
-Qed. 
-Lemma Let_wp_old Phi EPhi x e1 e2 :
-  wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) EPhi |~ wp (ELet x e1 e2) Phi EPhi.
+
+(*tests of wp*)
+Lemma test_If_throw_true_wp Phi EPhi v e3 :
+  EPhi v
+  |~ wp (EIf (EVal (VBool true)) (EThrow (EVal v)) e3) Phi EPhi.
 Proof.
-  unfold ELet. eapply sepEntails_trans'.
-  - eapply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e)). eapply App_r_ctx.
-  - apply wp_mono_old. intros vret. eapply sepEntails_trans'.
-    + apply (wp_ctx Phi EPhi (fun e => EApp e (EVal vret))). eapply App_l_ctx.
-    + eapply sepEntails_trans'.
-      * apply Lam_wp.
-      * apply App_wp.
-Qed. *)
+  eapply sepEntails_trans'.
+  -apply If_true_wp.
+  -apply Throw_Val_wp.
+Qed.
+
+
+Definition hoare (P : sepProp) (e : expr) (Phi EPhi : val -> sepProp) : Prop :=
+  P |~ wp e Phi EPhi.
+
 (* we are looking for an element in right nested pairs, "vipl" ((value,index), pair list) is here ((val to find,index nat),(head, next pair))
  where the pairs are nested like (a,(b,(c,d))) where a,b,c are values and d is the identity lambda it returns the index if it is found else error*)
  (*sub programs for processign the argument*)
@@ -952,7 +770,7 @@ Definition my_list :=
     (EVal (VNat 4))
     (EPair
         (EVal (VNat 9))
-        (EVal (VNat 0))).
+        (EPair (EVal (VNat 0)) (EVal (VNat 0)))).
 
 Definition program :=
   EApp
@@ -1095,6 +913,8 @@ match xs with
          | None => None
          end
 end.
+
+
 
 (*[is_list xs l ** v<>0 ] EApp
     (EApp Find_Safe (EVal (VNat v)))
