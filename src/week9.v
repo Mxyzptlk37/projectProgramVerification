@@ -734,10 +734,8 @@ Inductive ctx : (expr -> expr) -> Prop :=
   | Free_ctx : ctx EFree
   (* you can evaluate under a throw *)
   | Throw_ctx : ctx EThrow 
-  (* you can evaluate the error handler  *)
-  (* | TryCatch_r_ctx e : ctx (ETryCatch e) *)
   (* you can evaluate under an error handler *)
-  (* | TryCatch_l_ctx v : ctx ( fun x => ETryCatch x (EVal v)) *)
+  | TryCatch_l_ctx e: ctx ( fun x  => ETryCatch x e)
   | Id_ctx : ctx (fun x => x)
   | Compose_ctx k1 k2 : ctx k1 -> ctx k2 -> ctx (fun x => k1 (k2 x)).
 
@@ -783,6 +781,7 @@ Lemma big_step_ctx k e r3  h1 h3 :
      try(left; eexists _,_;  eauto using big_step; done);
      try(right; eexists _,_;  eauto using big_step; done);
     eauto using big_step .
+  (* -inversion H;simplify_eq. left. exists v, h3. eauto using big_step. *)
     
    -destruct v3; [right | left];eauto using big_step.
 

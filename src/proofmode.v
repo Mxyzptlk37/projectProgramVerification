@@ -420,13 +420,13 @@ Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Qed.
 Global Instance into_ctx_throw k e P :
   IntoCtx e P k ->
   IntoCtx (EThrow e) P (fun x => EThrow (k x)).
-Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Admitted.
- (* Qed. *)
+Proof. intros [e' ? -> ?]; exists e'; eauto using ctx.
+ Qed.
 Global Instance into_ctx_try_catch k e1 e2 P :
   IntoCtx e1 P k ->
   IntoCtx (ETryCatch e1 e2) P (fun x => ETryCatch (k x) e2).
-Proof. intros [e' ? -> ?]; exists e'; eauto using ctx. Admitted.
- (* Qed. *)
+Proof. intros [e' ? -> ?]; exists e'; eauto using ctx.  eapply (Compose_ctx  (λ x : expr, ETryCatch  x e2) k); [eapply TryCatch_l_ctx| done].
+Qed. 
 (** [PureStep] instances *)
 Global Instance pure_step_lam x e :
   PureStep (fun Phi EPhi => Phi (VLam x e)) (ELam x e).
@@ -439,7 +439,7 @@ Proof. split=> Phi. intros. by apply Seq_wp. Qed.
 Global Instance pure_step_let Phii x e1 e2 :
   TCSimpl (fun Phi EPhi vret => wp (subst x vret e2) Phi EPhi) Phii ->
   PureStep (fun Phi EPhi => wp e1 (Phii Phi EPhi) EPhi) (ELet x e1 e2) | 0.
-Proof. intros <-. split=> Phi. intros. apply Let_wp. Qed.
+Proof. intros <-. split=> Phi. intros. eapply (Let_wp e1 ). Qed.
 (* Proof. intros <-. split=> Phi. intros. eapply wp_let. Qed. *)
   
 
