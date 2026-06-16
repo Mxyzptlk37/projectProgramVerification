@@ -461,6 +461,15 @@ Proof.  unfold wp. intros h1 H1 h2 H2.
  exists vret; exists h'; split; eauto with my_hints.
 Qed. 
 
+Lemma If_throw_wp Phi EPhi v e2 e3 :
+   EPhi v
+  |~ wp (EIf (EThrow (EVal v)) e2 e3) Phi EPhi.
+Proof.
+  intros h1 H1 h2 H2.
+  exists v, h1; split; [apply H2 | right]; split; [|done].
+  eapply If_error_big_step, Throw_big_step, Val_big_step.
+Qed.
+
 
 (*wp rules for heap operations*)
 Lemma Store_wp l v w EPhi:
@@ -648,6 +657,16 @@ Proof.
            eauto with my_hints.
 Qed.
 
+(*tests of wp*)
+Lemma test_If_throw_true_wp Phi EPhi v e3 :
+  EPhi v
+  |~ wp (EIf (EVal (VBool true)) (EThrow (EVal v)) e3) Phi EPhi.
+Proof.
+  eapply sepEntails_trans'.
+  -apply If_true_wp.
+  -apply Throw_Val_wp.
+Qed.
+
 
 Definition hoare (P : sepProp) (e : expr) (Phi EPhi : val -> sepProp) : Prop :=
   P |~ wp e Phi EPhi.
@@ -755,6 +774,8 @@ match xs with
          | None => None
          end
 end.
+
+
 
 (*[is_list xs l ** v<>0 ] EApp
     (EApp Find_Safe (EVal (VNat v)))
