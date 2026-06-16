@@ -248,41 +248,50 @@ Create HintDb my_hints.
 Global Hint Constructors big_step : my_hints.
 Global Hint Extern 0 (big_step (subst _ _ _) _ _ _ ) =>
    (simpl; rewrite ?String.eq_dec_eq, ?String.eq_dec_neq) : my_hints.
-
+Definition test1_expr := (ETryCatch (EOp EqOp (EVal (VNat 10)) (EVal (VNat 10))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))).
 (*tests*)
 Lemma test1:
-  big_step (ETryCatch (EOp EqOp (EVal (VNat 10)) (EVal (VNat 10))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool true)) NatMap.empty .
+  big_step test1_expr  NatMap.empty (succes (VBool true)) NatMap.empty .
 Proof.
   eauto with my_hints.
 Qed.
 
+(* Lemma wp_test1: 
+ wp test1_expr test1  Phi EPhi.
+Proof. *)
+Definition test2_expr :=(ETryCatch (EThrow (EVal (VNat 8))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))).
 Lemma test2:
-  big_step (ETryCatch (EThrow (EVal (VNat 8))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool false)) NatMap.empty.
+  big_step  test2_expr NatMap.empty (succes (VBool false)) NatMap.empty.
 Proof.
   apply (TryCatch_error_big_step _ NatMap.empty _ _ _ (VNat 8) _);eauto with my_hints.
 Qed.
 
+Definition test3_expr :=
+ (ETryCatch (EOp AddOp (EVal (VNat 10)) (EThrow (EVal (VNat 8)))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))).
 Lemma test3:
-  big_step (ETryCatch (EOp AddOp (EVal (VNat 10)) (EThrow (EVal (VNat 8)))) (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))) NatMap.empty (succes (VBool false)) NatMap.empty.
+  big_step  test3_expr NatMap.empty (succes (VBool false)) NatMap.empty.
 Proof.
   apply (TryCatch_error_big_step _ NatMap.empty _ _ _ (VNat 8) _);eauto with my_hints.
 Qed.
 
-Lemma test4 : big_step  
-  (ETryCatch 
+Definition test4_expr :=
+(ETryCatch 
   (EOp AddOp (EThrow (EVal (VNat 8))) (EThrow (EVal (VNat 2))))
   (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))
-  ) NatMap.empty (succes (VBool true)) NatMap.empty.
+  ).
+Lemma test4 : big_step  
+   test4_expr NatMap.empty (succes (VBool true)) NatMap.empty.
   Proof.
-    (* repeat econstructor. *)
     apply (TryCatch_error_big_step _ NatMap.empty _ _  _ (VNat 2) _  ); eauto with my_hints.
   Qed.
 
-Lemma test5 : big_step
-  (ETryCatch
+Definition test5_expr :=
+(ETryCatch
     (EThrow (EThrow (EVal (VNat 2)))) 
   (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 2))))
-  ) NatMap.empty 
+  ).
+Lemma test5 : big_step
+   test5_expr NatMap.empty 
   (succes (VBool true)) NatMap.empty.
   Proof.
     eapply TryCatch_error_big_step; eauto with my_hints.
@@ -291,30 +300,36 @@ Definition h1 : expr := (ELam "e"  (EVal (VLam "x" (EVal (VBool true))))).
 Definition h2 : expr := (ELam "e" (EOp EqOp (EVar "e") (EVal (VNat 3)))).
 Definition x1 :expr := (EVal (VNat 8)).
 
-Lemma test6 : big_step
-  (ETryCatch 
+Definition test6_expr :=
+(ETryCatch 
     (EApp (ETryCatch (ESeq (EThrow (EVal (VNat 8 ))) (ELam "x" (EVar "x"))) h1) x1)
-    h2) NatMap.empty (succes (VBool true)) NatMap.empty.
+    h2).
+Lemma test6 : big_step test6_expr
+   NatMap.empty (succes (VBool true)) NatMap.empty.
 Proof. eapply TryCatch_succes_big_step. eapply App_big_step; [eauto with my_hints | eapply TryCatch_error_big_step; simpl; eauto with my_hints | eauto with my_hints ]
   . 
 Qed.
 
-Lemma test7 : big_step
-  (ETryCatch 
+Definition test7_expr :=
+(ETryCatch 
     (EApp (ETryCatch (ELam "x" (EThrow (EVar "x" ))) h1) x1)
-    h2) NatMap.empty (succes (VBool false)) NatMap.empty.
+    h2).
+Lemma test7 : big_step test7_expr 
+   NatMap.empty (succes (VBool false)) NatMap.empty.
 Proof.  eapply TryCatch_error_big_step.
   - eapply App_big_step  ; eauto with my_hints.
   -unfold h2.
     +eauto with my_hints.
 Qed.
 
-Lemma test8:
-  big_step 
-  (ELet "l" (EAlloc (EVal (VNat 0))) 
+Definition test8_expr :=
+(ELet "l" (EAlloc (EVal (VNat 0))) 
   (ESeq (ETryCatch 
     (ESeq (EStore (EVar "l") (EVal (VNat 10))) (EThrow (EVal (VNat 8)))) (ELam "e" (EVar "e")) )
-  (ELoad (EVar "l")))) NatMap.empty (succes (VNat 10)) (NatMap.singleton 0 (VNat 10)).
+  (ELoad (EVar "l")))).
+Lemma test8:
+  big_step test8_expr
+   NatMap.empty (succes (VNat 10)) (NatMap.singleton 0 (VNat 10)).
 Proof.
   unfold ELet. eapply App_big_step.
   -eauto with my_hints.
@@ -329,8 +344,9 @@ Proof.
   + eauto with my_hints.
 Qed.
 
+Definition test9_expr :=(ETryCatch (ETryCatch (EThrow (EVal (VNat 2))) (ELam "e" (EThrow (EOp AddOp (EVar "e") (EVal (VNat 3)))))) (ELam "e" (EVar "e")) ).
 Lemma test9:
-  big_step (ETryCatch (ETryCatch (EThrow (EVal (VNat 2))) (ELam "e" (EThrow (EOp AddOp (EVar "e") (EVal (VNat 3)))))) (ELam "e" (EVar "e")) )  NatMap.empty (succes (VNat 5)) NatMap.empty.
+  big_step test9_expr NatMap.empty (succes (VNat 5)) NatMap.empty.
 Proof.
   apply (TryCatch_error_big_step _ NatMap.empty _ _ _ (VNat 5) _);eauto with my_hints.
   eapply TryCatch_error_big_step;eauto with my_hints.
@@ -458,7 +474,7 @@ Proof.
   by exists h', h2.
 Qed. *)
 Lemma wp_frame Phi EPhi R e :
-  wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R)(fun vret => EPhi vret ** R).
+  wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R) (fun vret => EPhi vret ** R).
 Proof.
   unfold wp.
   intros h (h1 & h2 & -> & Hdisj & Hwp & HR) hf' Hdisj'.
@@ -485,6 +501,19 @@ Lemma Op_wp Phi EPhi op v1 v2 v :
   Phi v |~ wp (EOp op (EVal v1) (EVal v2)) Phi EPhi.
 Proof.
   intros Hop h HPhi hf Hdisj. exists v, h. eauto using big_step.
+Qed.
+
+Lemma Op_wp_error1 Phi EPhi op v1 v2  :
+  (* eval_bin_op op v1 v2 = Some v -> *)
+  EPhi v1 |~ wp (EOp op (EThrow (EVal v1)) (EVal v2)) Phi EPhi.
+Proof.
+  intros h HPhi hf Hdisj. exists v1, h. split; try done. right; repeat split; try done. eauto using big_step.
+Qed.
+Lemma Op_wp_error2 Phi EPhi op  v2 e  :
+  (* eval_bin_op op v1 v2 = Some v -> *)
+  EPhi v2 |~ wp (EOp op  e (EThrow (EVal v2))) Phi EPhi.
+Proof.
+  intros h HPhi hf Hdisj. exists v2, h. split; try done. right; repeat split; try done. eauto using big_step.
 Qed.
 
 Lemma Op_hoare op v1 v2 v :
@@ -534,6 +563,8 @@ Proof. unfold "|~", wp . intros h Hwp hf Hdisj. specialize Hwp with hf.
     exists vret, h';repeat split; eauto using big_step.
   - exists vret', h'';repeat split; eauto using big_step.
 Qed.
+
+Lemma Seq_wp_error 
 
 (** Derive the consequence rule for Hoare triples from [Seq_wp]. That is, do
 _not_ unfold [wp] nor [sepEntails]. Hints:
@@ -657,8 +688,8 @@ follow roughly the same pattern as the proof of [Store_wp] above, so make sure
 you have stepped through [Store_wp] carefully. You will need to use plenty of
 lemmas about finite maps from the library. *)
 
-Lemma Load_wp l v EPhi:
-  l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v) EPhi.
+Lemma Load_wp l v :
+  l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v) (fun vret => @[ vret = v ] ** l ~> v) .
 Proof. unfold wp. intros h Hlv  hf Hdisj.
  exists v, h. split; [apply Hdisj|]. left. split.
 - eapply (Load_big_step ).
@@ -667,8 +698,8 @@ Proof. unfold wp. intros h Hlv  hf Hdisj.
 - unfold sepPure. exists NatMap.empty, h. repeat split; try map_solver;try apply disjoint_empty; done . 
 Qed. 
 
-Lemma Alloc_wp v EPhi:
-  EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v) EPhi.
+Lemma Alloc_wp v :
+  EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v)  (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v) .
 Proof. unfold "EMP". intros h -> hf Hdisj. exists (VLoc (fresh hf)), (singleton (fresh hf) v).
   split.
   - apply disjoint_singleton, lookup_fresh.
@@ -678,7 +709,7 @@ Proof. unfold "EMP". intros h -> hf Hdisj. exists (VLoc (fresh hf)), (singleton 
 Qed. 
 
 Lemma Free_wp l v :
-  l ~> v |~ wp (EFree (EVal (VLoc l))) (fun vret => @[ vret = v ])(fun vret => @[ vret = v ]).
+  l ~> v |~ wp (EFree (EVal (VLoc l))) (fun vret => @[ vret = v ]) (fun vret => @[ vret = v ]).
 Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
   -apply disjoint_empty.
   - rewrite union_empty_l.
@@ -813,10 +844,6 @@ destruct (Hwp hf Hdisj) as (v2 & h2 & Hdisj2 & [(?&?)|(?&?)]).
 -  destruct (H0 hf Hdisj2) as (v3 & h3 & Hdisj3 & [(?&?) | (?&?)]); exists v3, h3; split; try done; [left|right]; split; try done;    apply big_step_ctx; try done; right;  
   exists v2, (union h2 hf); split; try done.
 Qed.
-  
-
-(* FILL IN HERE (4 LOC proof) *) 
-
 (** Our language does not have let-expressions as a built-in. We define those
 in terms of lambdas. *)
 
@@ -865,7 +892,28 @@ Proof.
            right. split; [| done].
            eauto with my_hints.
 Qed.
-
+  
+(* Lemma wp_mono_old Phi EPhi Psi e :
+  (forall vret, Phi vret |~ Psi vret) ->
+  wp e Phi EPhi |~ wp e Psi EPhi.
+Proof. intros Hmono h Hwp hf Hdisj.  
+  unfold wp in * .  apply Hwp in Hdisj. 
+  destruct Hdisj as [vret' [h'' (H1 & [(H2 & H2') | (H3 & H3')])]]; 
+  exists vret', h'';  repeat split; try eauto using big_step.
+  left. split; by try apply Hmono.
+  
+Qed. 
+Lemma Let_wp_old Phi EPhi x e1 e2 :
+  wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) EPhi |~ wp (ELet x e1 e2) Phi EPhi.
+Proof.
+  unfold ELet. eapply sepEntails_trans'.
+  - eapply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e)). eapply App_r_ctx.
+  - apply wp_mono_old. intros vret. eapply sepEntails_trans'.
+    + apply (wp_ctx Phi EPhi (fun e => EApp e (EVal vret))). eapply App_l_ctx.
+    + eapply sepEntails_trans'.
+      * apply Lam_wp.
+      * apply App_wp.
+Qed. *)
 (* we are looking for an element in right nested pairs, "vipl" ((value,index), pair list) is here ((val to find,index nat),(head, next pair))
  where the pairs are nested like (a,(b,(c,d))) where a,b,c are values and d is the identity lambda it returns the index if it is found else error*)
  (*sub programs for processign the argument*)
@@ -947,6 +995,84 @@ Proof.
                      +++ simpl. eauto with my_hints.
                  --- eauto with my_hints.
 Qed. 
+Definition Phi1 : val -> sepProp := (fun _ => EMP).
+Definition EPhi1 : val -> sepProp := (fun _ => EMP).
+Lemma test1wp:
+EMP |~ wp test1_expr Phi1 EPhi1.
+Proof.
+unfold test1_expr. eapply sepEntails_trans'. -eapply TryCatch_wp.
+- eapply sepEntails_trans'. 
+  +eapply Op_wp; done.
+  +simpl. unfold Phi1. eapply sepEntails_refl.
+Qed.
+
+Lemma test2wp:
+EMP |~ wp test2_expr Phi1 EPhi1.
+Proof.
+unfold test2_expr, Phi1, EPhi1. eapply sepEntails_trans'. -eapply TryCatch_wp.
+- eapply sepEntails_trans'; [eapply Throw_Val_wp|].
+  eapply sepEntails_trans'.
+    +eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor.
+    +eapply sepEntails_trans'; [eapply Lam_wp|].
+       eapply sepEntails_trans'; [eapply App_wp|].
+       eapply sepEntails_trans'; [eapply Op_wp|].
+       ++done.
+       ++eapply sepEntails_refl.
+Qed.
+Lemma iftest:
+EMP |~ wp (EIf (EThrow (EVal (VNat 8))) (EVal (VNat 1)) (EVal (VNat 1))) Phi1 EPhi1.
+Proof.
+  unfold Phi1, EPhi1. eapply sepEntails_trans'. -eapply If_wp.
+
+Lemma test3wp:
+EMP |~ wp test3_expr Phi1 EPhi1.
+Proof.
+unfold test3_expr, Phi1, EPhi1. eapply sepEntails_trans'. -eapply TryCatch_wp.
+- eapply  sepEntails_trans'. + eapply wp_ctx ; constructor. 
+  + eapply sepEntails_trans'; [eapply Throw_Val_wp|].
+    eapply sepEntails_trans'. [eapply Throw_Val_wp|].
+
+     --eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor.
+     --eapply sepEntails_trans'; [eapply Lam_wp|].
+       eapply sepEntails_trans'; [eapply App_wp|].
+       eapply sepEntails_trans'; [eapply Op_wp|].
+       ++done.
+       ++eapply sepEntails_refl.
+Qed.
+Definition Phi8 : val -> sepProp :=  (fun _ => Ex l, l ~> (VNat 10)).
+Definition EPhi8 : val -> sepProp := (fun _ => Ex l, l ~> (VNat 10)).
+Lemma testAllocwp:
+EMP |~wp (EAlloc (EVal (VNat  10))) Phi8 EPhi8.
+Proof. unfold Phi8, EPhi8.
+  eapply sepEntails_trans. -eapply Alloc_wp.
+  - eapply wp_mono;  intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros;  intros h H0; by exists x.  
+Qed.
+Lemma testAllocfailwp:
+EMP |~wp (ESeq (EThrow (EVal (VNat 8))) (EAlloc (EVal (VNat 10)))) Phi8 EPhi8.
+Proof. unfold Phi8, EPhi8. eapply sepEntails_trans'.
+  -eapply wp_ctx.  eapply Seq_wp.
+  
+   -  eapply Alloc_wp.
+  - eapply wp_ctx. eapply wp_mono;  intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros;  intros h H0; by exists x.  
+Qed.
+
+Lemma test8wp:  
+EMP |~ wp test8_expr Phi8 EPhi8.
+Proof.
+  unfold test8_expr.
+  unfold ELet. 
+  eapply sepEntails_trans'.
+  - eapply Let_wp. 
+  - simpl. eapply sepEntails_trans'.
+   +  eapply Alloc_wp. eapply wp_ctx. constructor.
+   +
+  - eapply sepEntails_trans'.
+   +eapply Alloc_wp .
+    apply Let_wp. e  apply Alloc_wp.
+
+
+
+
 
 
 (*predicates*)
