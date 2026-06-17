@@ -340,12 +340,6 @@ Proof.
   econstructor;[..|done]. repeat econstructor.
 Qed.
 
-Lemma Op_wp Phi EPhi op v1 v2 v :
-  eval_bin_op op v1 v2 = Some v ->
-  Phi v |~ wp (EOp op (EVal v1) (EVal v2)) Phi EPhi.
-Proof.
-  intros Hop h HPhi hf Hdisj. exists v, h. eauto using big_step.
-Qed.
 
 Lemma Seq_wp Phi EPhi e1 e2 :
   wp e1 (fun _ => wp e2 Phi EPhi) EPhi |~ wp (ESeq e1 e2) Phi EPhi.
@@ -357,6 +351,11 @@ Proof. unfold "|~", wp . intros h Hwp hf Hdisj. specialize Hwp with hf.
   - exists vret', h'';repeat split; eauto using big_step.
 Qed.
 
+Lemma Seq_wp_error Phi EPhi v e2 :
+   EPhi v |~ wp (ESeq (EThrow (EVal v)) e2) Phi EPhi.
+Proof. unfold "|~", wp . intros h Hwp hf Hdisj.
+  exists v, h. split; try done. right; split; try done. eauto using big_step.
+Qed.
 (*structural wp rules*)
 Lemma wp_frame Phi EPhi R e :
   wp e Phi EPhi** R |~ wp e (fun vret => Phi vret ** R) (fun vret => EPhi vret ** R).
@@ -401,14 +400,6 @@ Proof.
   intros h HPhi hf Hdisj. exists v2, h. split; try done. right; repeat split; try done. eauto using big_step.
 Qed.
 
-Lemma Op_hoare op v1 v2 v :
-  eval_bin_op op v1 v2 = Some v ->
-  hoare EMP (EOp op (EVal v1) (EVal v2)) (fun vret => @[ vret = v ]) (fun vret => @[ vret = v ]).
-Proof.
-  intros. unfold hoare.
-  eapply sepEntails_trans; [|by apply Op_wp].
-  by apply sepPure_intro.
-Qed.
 
 
 (* ########################################################################## *)
@@ -495,16 +486,40 @@ Proof.
   unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
 Qed.  
 
+Lemma Pair_wp_error1 Phi EPhi v1 v2 :
+  EPhi v1 |~ wp (EPair (EThrow (EVal v1)) (EVal v2)) Phi EPhi.
+Proof. 
+  unfold wp. intros h1 H1 h2 H2.  exists v1, h1. split; try done. right.   eauto with my_hints.
+Qed.
+Lemma Pair_wp_error2 Phi EPhi e  v2 :
+  EPhi v2 |~ wp (EPair e (EThrow (EVal v2))) Phi EPhi.
+Proof. 
+  unfold wp. intros h1 H1 h2 H2.  exists v2, h1. split; try done. right.   eauto with my_hints.
+Qed.
+
 Lemma Fst_wp Phi EPhi v1 v2 :
   Phi v1 |~ wp (EFst (EVal (VPair v1 v2))) Phi EPhi.
 Proof. 
   unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
 Qed. 
 
+Lemma Fst_wp_error Phi EPhi v:
+  EPhi v |~ wp (EFst (EThrow (EVal v))) Phi EPhi.
+Proof.
+  unfold wp. intros h1 H1 h2 H2.  exists v, h1. split; try done. right.   eauto with my_hints.
+Qed. 
+
+
 Lemma Snd_wp Phi EPhi v1 v2 :
   Phi v2 |~ wp (ESnd (EVal (VPair v1 v2))) Phi EPhi.
 Proof. 
   unfold wp. intros h1 H1 h2 H2. eexists. exists h1. eauto with my_hints.
+Qed. 
+
+Lemma Snd_wp_error Phi EPhi v:
+  EPhi v |~ wp (ESnd (EThrow (EVal v))) Phi EPhi.
+Proof.
+  unfold wp. intros h1 H1 h2 H2.  exists v, h1. split; try done. right.   eauto with my_hints.
 Qed. 
 (*wp rules for if*)
 Lemma If_true_wp Phi EPhi e2 e3 :
@@ -567,7 +582,10 @@ Proof. unfold wp. intros h Hlv  hf Hdisj.
 Qed. 
 
 Lemma Alloc_wp v :
-  EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v)  (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v) .
+  EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v)  
+  (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v) .
+  
+  (* EPhi. *)
 Proof. unfold "EMP". intros h -> hf Hdisj. exists (VLoc (fresh hf)), (singleton (fresh hf) v).
   split.
   - apply disjoint_singleton, lookup_fresh.
@@ -840,7 +858,47 @@ Qed.
 Lemma iftest:
 EMP |~ wp (EIf (EThrow (EVal (VNat 8))) (EVal (VNat 1)) (EVal (VNat 1))) Phi1 EPhi1.
 Proof.
-  unfold Phi1, EPhi1. eapply sepEntails_trans'. -eapply If_wp.
+  unfold Phi1, EPhi1. eapply sepEntails_trans'. -eapply If_throw_wp.
+  -apply sepEntails_refl.
+Qed.
+
+Lemma wptest_pair_error1 :
+  EMP |~ wp (EPair (EThrow (EVal (VNat 8))) (EVal (VNat 8))) Phi1 EPhi1.
+Proof.
+  unfold Phi1, EPhi1. eapply sepEntails_trans';[eapply Pair_wp_error1|]. 
+  apply sepEntails_refl.
+Qed.
+
+Lemma wptest_pair_error2 :
+  EMP |~ wp (EPair (EVal (VNat 8)) (EThrow (EVal (VNat 8)))) Phi1 EPhi1.
+Proof.
+  unfold Phi1, EPhi1. eapply sepEntails_trans';[eapply Pair_wp_error2|]. 
+  apply sepEntails_refl.
+Qed.
+
+Lemma wptest_fst_error :
+  EMP |~ wp (EFst (EThrow (EVal (VNat 8)))) Phi1 EPhi1.
+Proof.
+  unfold Phi1, EPhi1. eapply sepEntails_trans';[eapply Fst_wp_error|]. 
+  apply sepEntails_refl.
+Qed.
+
+Lemma wptest_snd_error :
+  EMP |~ wp (ESnd (EThrow (EVal (VNat 8)))) Phi1 EPhi1.
+Proof.
+  unfold Phi1, EPhi1. eapply sepEntails_trans';[eapply Snd_wp_error|]. 
+  apply sepEntails_refl.
+Qed.
+
+Lemma nested_error_test : 
+  EMP |~ wp (EFst (EPair (EThrow (EVal (VNat 8))) (EVal (VNat 8)))) Phi1 EPhi1.
+Proof.
+  unfold Phi1, EPhi1. 
+  eapply sepEntails_trans';[eapply wp_ctx; constructor|]. 
+  eapply sepEntails_trans';[eapply Pair_wp_error1|].
+  eapply sepEntails_trans';[eapply Fst_wp_error|].
+  apply sepEntails_refl.
+Qed.
 
 Lemma test3wp:
 EMP |~ wp test3_expr Phi1 EPhi1.
@@ -848,39 +906,72 @@ Proof.
 unfold test3_expr, Phi1, EPhi1. eapply sepEntails_trans'. -eapply TryCatch_wp.
 - eapply  sepEntails_trans'. + eapply wp_ctx ; constructor. 
   + eapply sepEntails_trans'; [eapply Throw_Val_wp|].
-    eapply sepEntails_trans'. [eapply Throw_Val_wp|].
-
-     --eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor.
-     --eapply sepEntails_trans'; [eapply Lam_wp|].
+    eapply sepEntails_trans';  [eapply Op_wp_error2|].
+    eapply sepEntails_trans'; [eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor|].
+     eapply sepEntails_trans'; [eapply Lam_wp|].
        eapply sepEntails_trans'; [eapply App_wp|].
-       eapply sepEntails_trans'; [eapply Op_wp|].
-       ++done.
-       ++eapply sepEntails_refl.
+       eapply sepEntails_trans'; [eapply Op_wp|];
+       [done| eapply sepEntails_refl].
 Qed.
+
+
 Definition Phi8 : val -> sepProp :=  (fun _ => Ex l, l ~> (VNat 10)).
 Definition EPhi8 : val -> sepProp := (fun _ => Ex l, l ~> (VNat 10)).
+Definition EPhitest : val -> sepProp := (fun _ => Ex l, l ~> (VNat 0)).
 Lemma testAllocwp:
 EMP |~wp (EAlloc (EVal (VNat  10))) Phi8 EPhi8.
 Proof. unfold Phi8, EPhi8.
-  eapply sepEntails_trans. -eapply Alloc_wp.
-  - eapply wp_mono;  intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros;  intros h H0; by exists x.  
+  eapply sepEntails_trans;[eapply Alloc_wp |].
+  - eapply wp_mono; unfold EPhi8;   intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
 Qed.
 Lemma testAllocfailwp:
-EMP |~wp (ESeq (EThrow (EVal (VNat 8))) (EAlloc (EVal (VNat 10)))) Phi8 EPhi8.
-Proof. unfold Phi8, EPhi8. eapply sepEntails_trans'.
-  -eapply wp_ctx.  eapply Seq_wp.
-  
-   -  eapply Alloc_wp.
-  - eapply wp_ctx. eapply wp_mono;  intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros;  intros h H0; by exists x.  
+EMP |~wp (ESeq (EThrow (EVal (VNat 8))) (EAlloc (EVal (VNat 10)))) Phi1 EPhi1.
+Proof. unfold Phi1, EPhi1. 
+  eapply sepEntails_trans';[eapply Seq_wp_error| eapply sepEntails_refl ].
 Qed.
-
+(* Lemma test v1 v2 Phi EPhi : EPhi v1
+  |~ wp (EStore (EThrow (EVal v1)) (EVal v2)) Phi EPhi.
+Proof. *)
 Lemma test8wp:  
 EMP |~ wp test8_expr Phi8 EPhi8.
 Proof.
-  unfold test8_expr.
-  unfold ELet. 
-  eapply sepEntails_trans'.
-  - eapply Let_wp. 
+  unfold test8_expr, Phi8, EPhi8 .
+  (* unfold ELet.  *)
+  eapply sepEntails_trans';[eapply Let_wp|]. simpl.
+  eapply sepEntails_trans; [eapply (Alloc_wp) |].  eapply wp_mono.
+  - intros vret. apply sepExist_elim; intros l.
+    apply sepPure_elim; intros ->.
+    eapply sepEntails_trans';[eapply Seq_wp|].
+    eapply sepEntails_trans';[eapply TryCatch_wp|].
+    eapply sepEntails_trans';[eapply Seq_wp|].
+    eapply sepEntails_trans;[eapply (Store_wp l (VNat 0) (VNat 10) EPhi8)|].
+    eapply wp_mono.
+    +intros vret. apply sepPure_elim.  intros ->.
+     eapply sepEntails_trans'; [eapply Throw_Val_wp|].
+     eapply sepEntails_trans'; [apply (wp_ctx _ _ (fun x => EApp x (EVal (VNat 8))) ); constructor|].
+     eapply sepEntails_trans'; [eapply Lam_wp|].
+     eapply sepEntails_trans'; [eapply App_wp|]. simpl.
+     eapply sepEntails_trans'; [eapply Val_wp|].
+     eapply sepEntails_trans; [eapply Load_wp|].
+     eapply wp_mono; intros vret; apply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
+    +intros vret.  
+     (* eapply sepEntails_trans'; [eapply Throw_Val_wp|]. *)
+     eapply sepEntails_trans'; [apply (wp_ctx _ _ (fun x => EApp x (EVal (vret))) ); constructor|].
+     eapply sepEntails_trans'; [eapply Lam_wp|].
+     eapply sepEntails_trans'; [eapply App_wp|]. simpl.
+     eapply sepEntails_trans'; [eapply Val_wp|]. unfold EPhi8.
+     eapply sepEntails_trans'; [eapply Load_wp|]. *apply sepPure_elim; intros ->. eapply wp_mono. (Load_wp l (VNat 10)).
+     eapply wp_mono; intros vret'; apply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
+  -intros vret. eapply sepEntails_trans'; [eapply Throw_Val_wp|].
+
+
+   
+   
+   
+ 
+   +eapply Seq_wp.
+  + eapply Alloc_wp. [eapply Alloc_wp|]. simpl.
+  
   - simpl. eapply sepEntails_trans'.
    +  eapply Alloc_wp. eapply wp_ctx. constructor.
    +
