@@ -2,7 +2,7 @@
 
 
 \section{Introduction}
-We did project 3 with the second extension. In this project we took the language from week 9 and extended it with errors. We did this by making including a throw and trycatch expressions, with their corresponding rules for big step semantics and wp. For the extension we worked on getting proof mode working for our extended version and wrote and verified a recursive program in our language.
+We did project 3 with the second extension. In this project we took the language from week 9 and extended it with errors. We did this by making including a throw and trycatch expressions, with their corresponding rules for big step semantics and wp. For the extension we worked on getting proof mode working for our extended version and wrote and verified a recursive program in our language, but we did not finish the verification as we had some problems with proof mode.
 \subsection{Expected behavior}
 The expected behavior for throw and trycatch was given through a few examples. This comes roughly down to \lstinline{EThrow v}. Results in an \lstinline|error v| and that this bubbles up through all other statements except for trycatch which takes the error value and inputs it into the catch, if it encounters it in the try.
 \subsection{Verification} 
@@ -38,17 +38,22 @@ We decided a throw of an error returns the same error. This means that \lstinlin
 \subsection{Wp}
 We changed the standard definition of wp to have an exceptional post condition as mentioned in the project description. We changed it to be either have the normal post condition in the case that the result is a success and the exceptional post condition if the result is an error. This continues in our eyes quite consistently with what we did with the big step semantics.\\\\
 
-We had several types of wp rules. Some are about statements like \lstinline|EVal v| that do not have the option to produce an error. Thus, simply introduce an arbitrary exceptional post condition. Another type of rules are those that are guaranteed to produce an error like the one for throw val. Here this occurs but for the normal post condition. Then we have rules that might error, like the if rule they just pass on the post conditions.
+We had several types of wp rules. Some are about statements like \lstinline|EVal v| that do not have the option to produce an error. Thus, simply introduce an arbitrary exceptional post condition. Another type of rules are those that are guaranteed to produce an error like the one for throw val. Here this occurs but for the normal post condition. Then we have rules that might error, like the if rule they just pass on the post conditions.\\\\
+
+In additions to these types of wp rules, we encountered some problems in the end. This was because of an absence of error wp rules for the other expressions thus we needed to add those first to get proofmode working. After this there was not enough time left to get proofmode working and finish the extension.
 
 
 \subsection{Example program}
 For our example program we came up with several ideas, the first idea was to take a factorial that throw an error if not a number is inputted, but we quickly came to the conclusion that this did not work. Thus, we went for our second idea checking if a number is in a pair list. What do we mean with a pair list? It is a sequence of pairs where the left side is a number larger than 0 and the right side is a pair or 0. Here we use \lstinline|Epair 0 0|  to denote the end of the list. Thus we get pair lists as \lstinline|Epair 9 (Epair 2 (Epair 0 0))| Here 9 and 2 are the values in our pair list. Our function find gives the index of the number it's supposed find. As input it takes a construct of pairs: \lstinline|Epair value (Epair index (pair list))|, here value is the value to check if in list and index the current/starting index. If the value is not found we return an error with the value. \\\\
-Now for our wrapper function find safe it requires 2 inputs a value and a list. It gives as starting index 1 and in the error case it catches it and returns 0.
+Now for our wrapper function find safe it requires 2 inputs a value and a list. It gives as starting index 1 and in the error case it catches it and returns 0. Unfortunately we did not get to verifying our program.
 \newpage
 \section{Conclusions}
 We think rocq is nice as proofs that would be quite long can be automated and thus not as tedious. It's nice as well that types in the proofs are explicit. But there are something's we do not like as well. Primarily that sometimes there are a lot of small details that are quite easy to do in mathematical notation that take a bit of effort in rocq.
 \section{Reflection}
 \subsection{Bas}
+We did work together on the bigstep semantics. Then for the wp rules we did the first part together again. Then I continued with the heap, if and let rules and the non error rules for the pair cases and the error rules for app and rec. In addition, I did work on making an example program we intended to verify and the required predicates for the hoare triple and a simple one value evaluation in bigstep semantics of said program.\\\\
+
+Stuff I found hard to work on was the let wp rule as the ctx rule was not proven jet and it took me a while to figure out that I needed it. Then the context rule was updated, and I did not manage to proof it anymore without unfolding wp. Another thing I found hard was to figure out what was wrong with/missing from our rules at times as we sometimes needed to go back and change things. The last thing I found hard was more deadline related as it was in the exam week and I did not really have time to focus on the project.
 \subsection{Merijn}
 \section{AI use}
 For the most part it was the case that any questions we asked AI did not give a useful response. But when we got stuck on error propagation it gave a good direction to solve this, the actual answer of the ai was still so full of bugs it could not be used.
