@@ -331,7 +331,7 @@ Definition wp (e : expr) (Phi EPhi: val -> sepProp)  : sepProp := fun h =>
       (big_step e (union h hf) (error vret) (union h' hf) /\
       EPhi vret h')).
 
-(*wp rules for values, opperations and sequencing*)
+(*wp rules for values and sequencing*)
 Lemma Val_wp Phi EPhi v :
   Phi v |~ wp (EVal v) Phi EPhi.
 Proof.
@@ -339,7 +339,6 @@ Proof.
   exists v. exists h1. split; [done|..]. left.
   econstructor;[..|done]. repeat econstructor.
 Qed.
-
 
 Lemma Seq_wp Phi EPhi e1 e2 :
   wp e1 (fun _ => wp e2 Phi EPhi) EPhi |~ wp (ESeq e1 e2) Phi EPhi.
@@ -373,10 +372,19 @@ replace (union (union h' h2 ) hf') with (union h' (union h2 hf')) by apply union
 split;try done; by exists h', h2. 
 Qed.
 
-(** The frame rule for weakest preconditions allows us to derive the frame
-rule for Hoare triples. By "deriving" we mean that we only unfold [hoare] and
-neither [wp] nor [sepEntails]. *)
-
+Lemma wp_mono Phi EPhi Psi EPsi e :
+  (forall vret, Phi vret |~ Psi vret) ->
+  (forall vret, EPhi vret |~ EPsi vret) ->
+  wp e Phi EPhi |~ wp e Psi EPsi.
+Proof. intros Hmono h Hwp hf h2 Hdisj.  
+  unfold wp in * .
+  destruct (hf h2 Hdisj) as (vret & h' & Hdisj' & Hstep).
+  exists vret, h'.
+  split; [apply Hdisj'| ].
+  destruct Hstep as [[Hbig Hphi] | [Hbig Hephi]].
+  - left. split; by try apply Hmono.
+  - right. split; [done|]. by apply h.
+Qed. 
 
 (** The rules for binary operators. *)
 
@@ -401,27 +409,6 @@ Proof.
 Qed.
 
 
-
-(* ########################################################################## *)
-(** * Exercise: Basic rules for hoare triples/weakest preconditions *)
-(* ########################################################################## *)
-
-(** Prove the rules below: all of these follow the same structure as the proofs
-above. *)
-
-Lemma wp_mono Phi EPhi Psi EPsi e :
-  (forall vret, Phi vret |~ Psi vret) ->
-  (forall vret, EPhi vret |~ EPsi vret) ->
-  wp e Phi EPhi |~ wp e Psi EPsi.
-Proof. intros Hmono h Hwp hf h2 Hdisj.  
-  unfold wp in * .
-  destruct (hf h2 Hdisj) as (vret & h' & Hdisj' & Hstep).
-  exists vret, h'.
-  split; [apply Hdisj'| ].
-  destruct Hstep as [[Hbig Hphi] | [Hbig Hephi]].
-  - left. split; by try apply Hmono.
-  - right. split; [done|]. by apply h.
-Qed. 
 
 (*wp rules for errors*)
 Lemma Throw_wp Phi EPhi e : (* Primitive rule *)
@@ -571,6 +558,26 @@ Proof.
   by split.
 Qed.
 
+Lemma store_throw_r_wp Phi EPhi v e:
+  EPhi v
+  |~ wp (EStore e (EThrow (EVal v))) Phi EPhi.
+Proof.
+  unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v,h1. split; 
+  eauto with my_hints.
+Qed.
+
+Lemma store_throw_l_wp Phi EPhi v1 v2:
+  EPhi v1
+  |~ wp (EStore (EThrow (EVal v1)) (EVal v2)) Phi EPhi.
+Proof.
+  unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v1,h1. split; 
+  eauto with my_hints.
+Qed.
+
 Lemma Load_wp l v :
   l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v) (fun vret => @[ vret = v ] ** l ~> v) .
 Proof. unfold wp. intros h Hlv  hf Hdisj.
@@ -580,6 +587,16 @@ Proof. unfold wp. intros h Hlv  hf Hdisj.
  + unfold "~>"  in Hlv. rewrite Hlv in *. map_solver.  
 - unfold sepPure. exists NatMap.empty, h. repeat split; try map_solver;try apply disjoint_empty; done . 
 Qed. 
+
+Lemma load_throw_wp Phi EPhi v :
+  EPhi v
+  |~ wp (ELoad (EThrow (EVal v))) Phi EPhi.
+Proof.
+  unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v,h1. split; 
+  eauto with my_hints.
+Qed.
 
 Lemma Alloc_wp v :
   EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v)  
@@ -594,6 +611,16 @@ Proof. unfold "EMP". intros h -> hf Hdisj. exists (VLoc (fresh hf)), (singleton 
     + exists (fresh hf). unfold sepPure, sepSep. exists empty, (singleton (fresh hf) v) . repeat split. apply disjoint_empty. 
 Qed. 
 
+Lemma alloc_throw_wp Phi EPhi v :
+  EPhi v
+  |~ wp (EAlloc (EThrow (EVal v))) Phi EPhi.
+Proof.
+   unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v,h1. split; 
+  eauto with my_hints.
+Qed.
+
 Lemma Free_wp l v :
   l ~> v |~ wp (EFree (EVal (VLoc l))) (fun vret => @[ vret = v ]) (fun vret => @[ vret = v ]).
 Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
@@ -604,7 +631,16 @@ Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
   - map_solver.  }
    replace hf with (delete l (insert l v hf) )by (rewrite delete_insert; destruct (Nat.eq_dec l l); by simpl).
    left. split; try done. eapply (Free_big_step _ _ (EVal (VLoc l)) _ _) ; try map_solver. replace  (union (singleton l v) (delete l (insert l v hf))) with (insert l v hf) by map_solver. eauto using big_step.
-    
+Qed.
+
+Lemma free_throw_wp Phi EPhi v :
+  EPhi v
+  |~ wp (EFree (EThrow (EVal v))) Phi EPhi.
+Proof.
+   unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v,h1. split; 
+  eauto with my_hints.
 Qed.
 
 (*context definitions and rules*)
@@ -737,14 +773,107 @@ Proof.
 Qed.
 
 (*tests of wp*)
-Lemma test_If_throw_true_wp Phi EPhi v e3 :
+Lemma test_If_throw_true_wp Phi EPhi v e :
   EPhi v
-  |~ wp (EIf (EVal (VBool true)) (EThrow (EVal v)) e3) Phi EPhi.
+  |~ wp (EIf (EVal (VBool true)) (EThrow (EVal v)) e) Phi EPhi.
 Proof.
   eapply sepEntails_trans'.
   -apply If_true_wp.
   -apply Throw_Val_wp.
 Qed.
+
+Lemma test_If_throw_false_wp Phi EPhi v e :
+  EPhi v
+  |~ wp (EIf (EVal (VBool false)) e (EThrow (EVal v))) Phi EPhi.
+Proof.
+  eapply sepEntails_trans'.
+  -apply If_false_wp.
+  -apply Throw_Val_wp.
+Qed.
+
+
+Definition Phi1 : val -> sepProp := (fun _ => EMP).
+Definition EPhi1 : val -> sepProp := (fun _ => EMP).
+Lemma test1wp:
+EMP |~ wp test1_expr Phi1 EPhi1.
+Proof.
+unfold test1_expr. eapply sepEntails_trans'. -eapply TryCatch_wp.
+- eapply sepEntails_trans'. 
+  +eapply Op_wp; done.
+  +simpl. unfold Phi1. eapply sepEntails_refl.
+Qed.
+
+Lemma test2wp:
+EMP |~ wp test2_expr Phi1 EPhi1.
+Proof.
+unfold test2_expr, Phi1, EPhi1. eapply sepEntails_trans'. -eapply TryCatch_wp.
+- eapply sepEntails_trans'; [eapply Throw_Val_wp|].
+  eapply sepEntails_trans'.
+    +eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor.
+    +eapply sepEntails_trans'; [eapply Lam_wp|].
+       eapply sepEntails_trans'; [eapply App_wp|].
+       eapply sepEntails_trans'; [eapply Op_wp|].
+       ++done.
+       ++eapply sepEntails_refl.
+Qed.
+Lemma iftest:
+EMP |~ wp (EIf (EThrow (EVal (VNat 8))) (EVal (VNat 1)) (EVal (VNat 1))) Phi1 EPhi1.
+Proof.
+  unfold Phi1, EPhi1. eapply sepEntails_trans'. 
+  -eapply If_throw_wp.
+  -by unfold sepEntails.
+Qed.
+
+(* Lemma test3wp:
+EMP |~ wp test3_expr Phi1 EPhi1.
+Proof.
+unfold test3_expr, Phi1, EPhi1. eapply sepEntails_trans'. -eapply TryCatch_wp.
+- eapply  sepEntails_trans'. + eapply wp_ctx ; constructor. 
+  + eapply sepEntails_trans'; [eapply Throw_Val_wp|].
+    eapply sepEntails_trans'; [eapply Throw_Val_wp|].
+
+     --eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor.
+     --eapply sepEntails_trans'; [eapply Lam_wp|].
+       eapply sepEntails_trans'; [eapply App_wp|].
+       eapply sepEntails_trans'; [eapply Op_wp|].
+       ++done.
+       ++eapply sepEntails_refl.
+Qed. *)
+Definition Phi8 : val -> sepProp :=  (fun _ => Ex l, l ~> (VNat 10)).
+Definition EPhi8 : val -> sepProp := (fun _ => Ex l, l ~> (VNat 10)).
+Lemma testAllocwp:
+EMP |~wp (EAlloc (EVal (VNat  10))) Phi8 EPhi8.
+Proof. unfold Phi8, EPhi8.
+  eapply sepEntails_trans. -eapply Alloc_wp.
+  - eapply wp_mono;  intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros;  intros h H0; by exists x.  
+Qed.
+(* Lemma testAllocfailwp:
+EMP |~wp (ESeq (EThrow (EVal (VNat 8))) (EAlloc (EVal (VNat 10)))) Phi8 EPhi8.
+Proof. unfold Phi8, EPhi8. eapply sepEntails_trans'.
+  -eapply wp_ctx.  eapply Seq_wp.
+  
+   -  eapply Alloc_wp.
+  - eapply wp_ctx. eapply wp_mono;  intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros;  intros h H0; by exists x.  
+Qed. *)
+
+(* Lemma test8wp:  
+EMP |~ wp test8_expr Phi8 EPhi8.
+Proof.
+  unfold test8_expr.
+  unfold ELet. 
+  eapply sepEntails_trans'.
+  - eapply Let_wp. 
+  - simpl. eapply sepEntails_trans'.
+   +  eapply Alloc_wp. eapply wp_ctx. constructor.
+   +
+  - eapply sepEntails_trans'.
+   +eapply Alloc_wp .
+    apply Let_wp. e  apply Alloc_wp. *)
+
+
+
+
+
 
 
 Definition hoare (P : sepProp) (e : expr) (Phi EPhi : val -> sepProp) : Prop :=
