@@ -495,6 +495,26 @@ Proof.
   by split.
 Qed.
 
+Lemma store_throw_r_wp Phi EPhi v e:
+  EPhi v
+  |~ wp (EStore e (EThrow (EVal v))) Phi EPhi.
+Proof.
+  unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v,h1. split; 
+  eauto with my_hints.
+Qed.
+
+Lemma store_throw_l_wp Phi EPhi v1 v2:
+  EPhi v1
+  |~ wp (EStore (EThrow (EVal v1)) (EVal v2)) Phi EPhi.
+Proof.
+  unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v1,h1. split; 
+  eauto with my_hints.
+Qed.
+
 Lemma Load_wp l v EPhi:
   l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v) EPhi.
 Proof. unfold wp. intros h Hlv  hf Hdisj.
@@ -504,6 +524,16 @@ Proof. unfold wp. intros h Hlv  hf Hdisj.
  + unfold "~>"  in Hlv. rewrite Hlv in *. map_solver.  
 - unfold sepPure. exists NatMap.empty, h. repeat split; try map_solver;try apply disjoint_empty; done . 
 Qed. 
+
+Lemma load_throw_wp Phi EPhi v :
+  EPhi v
+  |~ wp (ELoad (EThrow (EVal v))) Phi EPhi.
+Proof.
+  unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v,h1. split; 
+  eauto with my_hints.
+Qed.
 
 Lemma Alloc_wp v EPhi:
   EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v) EPhi.
@@ -515,6 +545,16 @@ Proof. unfold "EMP". intros h -> hf Hdisj. exists (VLoc (fresh hf)), (singleton 
     + exists (fresh hf). unfold sepPure, sepSep. exists empty, (singleton (fresh hf) v) . repeat split. apply disjoint_empty. 
 Qed. 
 
+Lemma alloc_throw_wp Phi EPhi v :
+  EPhi v
+  |~ wp (EAlloc (EThrow (EVal v))) Phi EPhi.
+Proof.
+   unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v,h1. split; 
+  eauto with my_hints.
+Qed.
+
 Lemma Free_wp l v :
   l ~> v |~ wp (EFree (EVal (VLoc l))) (fun vret => @[ vret = v ])(fun vret => @[ vret = v ]).
 Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
@@ -525,7 +565,16 @@ Proof. intros h -> hf Hdisj. exists v, empty; repeat split.
   - map_solver.  }
    replace hf with (delete l (insert l v hf) )by (rewrite delete_insert; destruct (Nat.eq_dec l l); by simpl).
    left. split; try done. eapply (Free_big_step _ _ (EVal (VLoc l)) _ _) ; try map_solver. replace  (union (singleton l v) (delete l (insert l v hf))) with (insert l v hf) by map_solver. eauto using big_step.
-    
+Qed.
+
+Lemma free_throw_wp Phi EPhi v :
+  EPhi v
+  |~ wp (EFree (EThrow (EVal v))) Phi EPhi.
+Proof.
+   unfold wp, sepEntails.
+  intros h1 H h2 Hdisj.
+  exists v,h1. split; 
+  eauto with my_hints.
 Qed.
 
 (*context definitions and rules*)
@@ -658,14 +707,28 @@ Proof.
 Qed.
 
 (*tests of wp*)
-Lemma test_If_throw_true_wp Phi EPhi v e3 :
+Lemma test_If_throw_true_wp Phi EPhi v e :
   EPhi v
-  |~ wp (EIf (EVal (VBool true)) (EThrow (EVal v)) e3) Phi EPhi.
+  |~ wp (EIf (EVal (VBool true)) (EThrow (EVal v)) e) Phi EPhi.
 Proof.
   eapply sepEntails_trans'.
   -apply If_true_wp.
   -apply Throw_Val_wp.
 Qed.
+
+Lemma test_If_throw_false_wp Phi EPhi v e :
+  EPhi v
+  |~ wp (EIf (EVal (VBool false)) e (EThrow (EVal v))) Phi EPhi.
+Proof.
+  eapply sepEntails_trans'.
+  -apply If_false_wp.
+  -apply Throw_Val_wp.
+Qed.
+
+
+
+
+
 
 
 Definition hoare (P : sepProp) (e : expr) (Phi EPhi : val -> sepProp) : Prop :=
