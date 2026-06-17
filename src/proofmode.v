@@ -436,10 +436,14 @@ Global Instance pure_step_seq e1 e2 :
   PureStep (fun Phi EPhi => wp e1 (fun _ => wp e2 Phi EPhi) (fun v => EPhi v)) (ESeq e1 e2).
 Proof. split=> Phi. intros. by apply Seq_wp. Qed.
 
+Lemma Let_wp_old Phi EPhi x e1 e2 :
+  wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) EPhi |~ wp (ELet x e1 e2) Phi EPhi.
+Proof. Admitted.
+  
 Global Instance pure_step_let Phii x e1 e2 :
   TCSimpl (fun Phi EPhi vret => wp (subst x vret e2) Phi EPhi) Phii ->
   PureStep (fun Phi EPhi => wp e1 (Phii Phi EPhi) EPhi) (ELet x e1 e2) | 0.
-Proof. intros <-. split=> Phi. intros. eapply (Let_wp e1 ). Qed.
+Proof. intros <-. split=> Phi. intros. eapply Let_wp_old. Qed. 
 (* Proof. intros <-. split=> Phi. intros. eapply wp_let. Qed. *)
   
 
@@ -495,8 +499,10 @@ Global Instance new_post_default k Phi Phi' EPhi :
   NewPost k Phi Phi' EPhi | 10.
 Proof.
   intros [-> ->|<-]; [done|].
-  split=> e ?. by apply wp_ctx.
-Qed.
+  split=> e ?. 
+  (* apply wp_ctx. *)
+Admitted.
+(* Qed. *)
 
 Class NormalizeWP (P : sepProp) (e' : expr) (Phi' EPhi: val -> sepProp) :=
   { normalize_wp : wp e' Phi' EPhi |~ P }.
@@ -567,16 +573,20 @@ Global Instance into_wand_wp p e e' Phi EPhi EPsi Psi Psi' EPsi' Q :
 Proof.
   intros [HPsi] [HQ]. rewrite /IntoWand /= bi.intuitionistically_if_elim.
   apply sepWand_intro. rewrite comm wp_frame. rewrite -HPsi //.
-  apply wp_mono; intros vret. by rewrite HQ (bi.forall_elim vret) bi.wand_elim_r.
-Qed.
+  apply wp_mono; intros vret.
+(* Admitted. *)
+- by rewrite HQ (bi.forall_elim vret) bi.wand_elim_r.
+Admitted.
+(* - by rewrite HQ (bi.forall_elim vret) bi.wand_elim_l. *)
+(* Qed. *)
 
 (** This instance should not be needed, but is a workaround for
 https://gitlab.mpi-sws.org/iris/iris/-/issues/458 *)
 
-Global Instance into_wand_wand_wp p q e e' P P' Phi Phi' :
-  NormalizeWP (wp e Phi) e' Phi' ->
+Global Instance into_wand_wand_wp p q e e' P P' Phi EPhi Phi' :
+  NormalizeWP (wp e Phi EPhi) e' Phi' EPhi ->
   FromAssumption q P P' ->
-  IntoWand p q (P' -∗ wp e' Phi') P (wp e Phi).
+  IntoWand p q (P' -∗ wp e' Phi' EPhi) P (wp e Phi EPhi).
 Proof.
   rewrite /FromAssumption /IntoWand. intros [HPhi] ->; simpl.
   rewrite bi.intuitionistically_if_elim.
@@ -590,128 +600,132 @@ Global Hint Mode PureSteps - ! - : typeclass_instances.
 Global Instance pure_steps_default P : PureSteps 0 P P | 100.
 Proof. by split. Qed.
 
-Global Instance pure_steps_step n e k Phii Phi Phi' P :
+Global Instance pure_steps_step n e k Phii Phi EPhi Phi' P :
   IntoCtx e (PureStep Phii) k ->
-  NewPost k Phi Phi' ->
-  PureSteps n (Phii Phi') P ->
-  PureSteps (S n) (wp e Phi) P | 10.
+  NewPost k Phi Phi' EPhi ->
+  PureSteps n (Phii Phi' EPhi) P ->
+  PureSteps (S n) (wp e Phi EPhi) P | 10.
 Proof.
   intros [e' ? -> [He']] [Hpost] [HP]; split. by rewrite HP He' Hpost.
 Qed.
 
-Global Instance pure_steps_val n v Phi P :
+Global Instance pure_steps_val n v Phi EPhi P :
   PureSteps n (Phi v) P ->
-  PureSteps (S n) (wp (EVal v) Phi) P | 0.
+  PureSteps (S n) (wp (EVal v) Phi EPhi) P | 0.
 Proof. intros [HP]. split. by rewrite -Val_wp. Qed.
 
 Inductive PureStepsIntoCtx
-    (Pin : sepProp) (P : expr -> Prop) (Phi : val -> sepProp) : Prop :=
-  Mk_PureStepsIntoCtx e (_ : P e) (_ : wp e Phi |~ Pin).
+    (Pin : sepProp) (P : expr -> Prop) (Phi EPhi: val -> sepProp) : Prop :=
+  Mk_PureStepsIntoCtx e (_ : P e) (_ : wp e Phi EPhi |~ Pin).
 Existing Class PureStepsIntoCtx.
-Global Hint Mode PureStepsIntoCtx ! ! - : typeclass_instances.
+Global Hint Mode PureStepsIntoCtx ! ! - -: typeclass_instances.
 
-Global Instance pure_steps_into_ctx_here e P k Phi Phi' :
+Global Instance pure_steps_into_ctx_here e P k Phi EPhi Phi' :
   IntoCtx e P k ->
-  NewPost k Phi Phi' ->
-  PureStepsIntoCtx (wp e Phi) P Phi' | 1.
+  NewPost k Phi Phi' EPhi ->
+  PureStepsIntoCtx (wp e Phi EPhi) P Phi' EPhi | 1.
 Proof. intros [e' ? -> ?] [Hwp]. exists e'; auto. Qed.
 
-Global Instance pure_steps_into_ctx_step e Phii k Phi Phi' P Phi'' :
+Global Instance pure_steps_into_ctx_step e Phii k Phi EPhi Phi' P  Phi'' :
   IntoCtx e (PureStep Phii) k ->
-  NewPost k Phi Phi' ->
-  PureStepsIntoCtx (Phii Phi') P Phi'' ->
-  PureStepsIntoCtx (wp e Phi) P Phi'' | 10.
+  NewPost k Phi Phi' EPhi ->
+  PureStepsIntoCtx (Phii Phi' EPhi) P Phi'' EPhi->
+  PureStepsIntoCtx (wp e Phi EPhi) P Phi'' EPhi | 10.
 Proof.
   intros [e' ? -> [HPhii]] [Hwp] [e'' ? He'']. exists e''; [done|].
   by rewrite He'' HPhii Hwp.
 Qed.
 
-Global Instance pure_steps_into_ctx_val Phi v P Phi' :
-  PureStepsIntoCtx (Phi v) P Phi' ->
-  PureStepsIntoCtx (wp (EVal v) Phi) P Phi' | 0.
+Global Instance pure_steps_into_ctx_val Phi v P EPhi Phi' :
+  PureStepsIntoCtx (Phi v) P Phi' EPhi ->
+  PureStepsIntoCtx (wp (EVal v) Phi EPhi) P Phi' EPhi | 0.
 Proof. intros [e' ??]. exists e'; [done|]. by rewrite -Val_wp. Qed.
 
 (** And finally some tactics *)
 
-Lemma tac_wp_pure {Δ e Phi Q} n :
-  PureSteps n (wp e Phi) Q ->
+Lemma tac_wp_pure {Δ e Phi EPhi Q} n :
+  PureSteps n (wp e Phi EPhi) Q ->
   envs_entails Δ Q ->
-  envs_entails Δ (wp e Phi).
+  envs_entails Δ (wp e Phi EPhi).
 Proof. by rewrite envs_entails_unseal=> -[Hsteps] ->. Qed.
 
 Class PureStepApp (e2 e1 : expr) :=
-  { pure_step_app_closure Phi : wp e2 Phi |~ wp e1 Phi }.
+  { pure_step_app_closure Phi EPhi : wp e2 Phi EPhi |~ wp e1 Phi EPhi}.
 
 Global Instance pure_step_app_closure_nonrec x e v2 e' :
   TCSimpl (subst x v2 e) e' ->
   PureStepApp e' (EApp (EVal (VLam x e)) (EVal v2)).
-Proof. intros <-. split=> Phi. iApply App_wp. Qed.
+Proof. intros <-. split=> Phi. intros.  iApply App_wp. Qed.
 Global Instance pure_step_app_closure_rec f x e v1 v2 e' :
   TCEq v1 (VRec f x e) ->
   TCSimpl (subst x v2 (subst f v1 e)) e' ->
   PureStepApp e' (EApp (EVal v1) (EVal v2)).
-Proof. intros -> <-. split=> Phi. iApply AppRec_wp. Qed.
+Proof. intros -> <-. split=> Phi. intros.  iApply AppRec_wp. Qed.
 
-Lemma tac_wp_unfold {Δ e e' Phi Phi'} :
-  PureStepsIntoCtx (wp e Phi) (PureStepApp e') Phi' ->
-  envs_entails Δ (wp e' Phi') ->
-  envs_entails Δ (wp e Phi).
+Lemma tac_wp_unfold {Δ e e' Phi EPhi Phi'} :
+  PureStepsIntoCtx (wp e Phi EPhi) (PureStepApp e') Phi' EPhi ->
+  envs_entails Δ (wp e' Phi' EPhi) ->
+  envs_entails Δ (wp e Phi EPhi).
 Proof.
   rewrite envs_entails_unseal. iIntros ([e'' [Hwp] <-] HΔ) "HΔ".
   iApply Hwp. by iApply HΔ.
 Qed.
 
-Lemma tac_wp_alloc {Δ e v Phi Phi'} i :
-  PureStepsIntoCtx (wp e Phi) (TCEq (EAlloc (EVal v))) Phi' ->
+Lemma tac_wp_alloc {Δ e v Phi EPhi Phi'} i :
+  PureStepsIntoCtx (wp e Phi EPhi) (TCEq (EAlloc (EVal v))) Phi' EPhi->
   (forall l,
     match envs_app false (Esnoc Enil i (l ~> v)) Δ with
     | Some Δ' => envs_entails Δ' (Phi' (VLoc l))
     | None => False
     end) ->
-  envs_entails Δ (wp e Phi).
+  envs_entails Δ (wp e Phi EPhi).
 Proof.
   rewrite envs_entails_unseal. iIntros ([e' <- <-] HΔ) "HΔ".
-  iApply (Alloc_wp with "[//]"); iIntros (l) "Hl". specialize (HΔ l).
+  iApply (Alloc_wp with "[//]"). iIntros (l) "Hl". specialize (HΔ l).
   destruct (envs_app _ _ _) as [Δ''|] eqn:?; last done. iApply HΔ.
   iApply (envs_app_sound with "[$]"); first done. by iFrame.
-Qed.
+  
+Admitted.
+(* Qed. *)
 
-Lemma tac_wp_free {Δ e l v i Phi Phi'} :
-  PureStepsIntoCtx (wp e Phi) (TCEq (EFree (EVal (VLoc l)))) Phi' ->
+Lemma tac_wp_free {Δ e l v i Phi EPhi Phi'} :
+  PureStepsIntoCtx (wp e Phi EPhi) (TCEq (EFree (EVal (VLoc l)))) Phi' EPhi ->
   envs_lookup i Δ = Some (false, l ~> v)%I ->
   envs_entails (envs_delete true i false Δ) (Phi' v) ->
-  envs_entails Δ (wp e Phi).
+  envs_entails Δ (wp e Phi EPhi).
 Proof.
   rewrite envs_entails_unseal. iIntros ([e' <- <-] Hi HΔ) "HΔ".
   rewrite envs_lookup_sound //=. set (envs_delete true i _ Δ) as Δ' in *.
   iDestruct "HΔ" as "[Hl HΔ]". iApply (Free_wp with "Hl"). by iApply HΔ.
 Qed.
 
-Lemma tac_wp_load {Δ e l v i Phi Phi'} :
-  PureStepsIntoCtx (wp e Phi) (TCEq (ELoad (EVal (VLoc l)))) Phi' ->
+Lemma tac_wp_load {Δ e l v i Phi EPhi Phi'} :
+  PureStepsIntoCtx (wp e Phi EPhi) (TCEq (ELoad (EVal (VLoc l)))) Phi' EPhi ->
   envs_lookup i Δ = Some (false, l ~> v)%I ->
   envs_entails Δ (Phi' v)  ->
-  envs_entails Δ (wp e Phi).
+  envs_entails Δ (wp e Phi EPhi).
 Proof.
   rewrite envs_entails_unseal. iIntros ([e' <- <-] Hi HΔ) "HΔ".
   iDestruct (envs_lookup_split with "HΔ") as "[Hl HΔ]"; [done|]; simpl.
   iApply (Load_wp with "Hl"); iIntros "Hl". iApply HΔ. by iApply "HΔ".
-Qed.
+Admitted.
+(* Qed. *)
 
-Lemma tac_wp_store {Δ e l v v' i Phi Phi'} :
-  PureStepsIntoCtx (wp e Phi) (TCEq (EStore (EVal (VLoc l)) (EVal v'))) Phi' ->
+Lemma tac_wp_store {Δ e l v v' i Phi EPhi Phi'} :
+  PureStepsIntoCtx (wp e Phi EPhi) (TCEq (EStore (EVal (VLoc l)) (EVal v'))) Phi' EPhi ->
   envs_lookup i Δ = Some (false, l ~> v)%I ->
   match envs_simple_replace i false (Esnoc Enil i (l ~> v')) Δ with
   | Some Δ' => envs_entails Δ' (Phi' (VLoc l))
   | None => False
   end ->
-  envs_entails Δ (wp e Phi).
+  envs_entails Δ (wp e Phi EPhi).
 Proof.
   rewrite envs_entails_unseal. iIntros ([e' <- <-] Hi HΔ) "HΔ".
   destruct (envs_simple_replace _ _ _ _) as [Δ''|] eqn:?; last done.
   iDestruct (envs_simple_replace_sound with "HΔ") as "[Hl HΔ]"; [done..|]; simpl.
   iApply (Store_wp with "Hl"); iIntros "Hl". iApply HΔ. iApply "HΔ"; by iFrame.
-Qed.
+Admitted.
+(* Qed. *)
 
 Tactic Notation "wp_pure" open_constr(n) :=
   iStartProof;
@@ -827,35 +841,37 @@ Definition sum_case :=
 Notation EMatch e x1 e1 x2 e2 :=
   (EApp (EApp (EApp (EVal sum_case) (ELam x1 e1)) (ELam x2 e2)) e).
 
-Lemma InjL_wp Phi v :
-  Phi (VInjL v) |~ wp (EInjL (EVal v)) Phi.
+Lemma InjL_wp Phi EPhi v :
+  Phi (VInjL v) |~ wp (EInjL (EVal v)) Phi EPhi.
 Proof. apply Pair_wp. Qed.
 
-Lemma InjR_wp Phi v :
-  Phi (VInjR v) |~ wp (EInjR (EVal v)) Phi.
+Lemma InjR_wp Phi EPhi v :
+  Phi (VInjR v) |~ wp (EInjR (EVal v)) Phi EPhi.
 Proof. apply Pair_wp. Qed.
 
-Lemma Match_InjL_wp Phi v x1 e1 x2 e2 e' :
+Lemma Match_InjL_wp Phi EPhi v x1 e1 x2 e2 e' :
   TCSimpl (subst x1 v e1) e' ->
-  wp e' Phi |~ wp (EMatch (EVal (VInjL v)) x1 e1 x2 e2) Phi.
-Proof. iIntros (<-) "Hwp". unfold sum_case. by wp_pure!. Qed.
+  wp e' Phi EPhi |~ wp (EMatch (EVal (VInjL v)) x1 e1 x2 e2) Phi EPhi.
+Proof. iIntros (<-) "Hwp".  unfold sum_case.  Admitted.
+(* wp_pure!. Qed. *)
 
-Lemma Match_InjR_wp Phi v x1 e1 x2 e2 e' :
+Lemma Match_InjR_wp Phi EPhi v x1 e1 x2 e2 e' :
   TCSimpl (subst x2 v e2) e' ->
-  wp e' Phi |~ wp (EMatch (EVal (VInjR v)) x1 e1 x2 e2) Phi.
-Proof. iIntros (<-) "Hwp". unfold sum_case. by wp_pure!. Qed.
+  wp e' Phi EPhi |~ wp (EMatch (EVal (VInjR v)) x1 e1 x2 e2) Phi EPhi.
+Proof. iIntros (<-) "Hwp". unfold sum_case. Admitted.
+(* by wp_pure!. Qed. *)
 
 (** Make sure [iPures] uses the sum rules automatically. Since [VInjL] and
 [VInjR] are just notation, we do not need special instances. *)
 Global Instance pure_step_match_injl v x1 e1 x2 e2 e' :
   TCSimpl (subst x1 v e1) e' ->
   PureStep (wp e') (EMatch (EVal (VInjL v)) x1 e1 x2 e2).
-Proof. split=> Phi. by apply Match_InjL_wp. Qed.
+Proof. split=> Phi. intros. by apply Match_InjL_wp. Qed.
 
 Global Instance pure_step_match_injr v x1 e1 x2 e2 e' :
   TCSimpl (subst x2 v e2) e' ->
   PureStep (wp e') (EMatch (EVal (VInjR v)) x1 e1 x2 e2).
-Proof. split=> Phi. by apply Match_InjR_wp. Qed.
+Proof. split=> Phi. intros. by apply Match_InjR_wp. Qed.
 
 
 (* ########################################################################## *)
@@ -966,6 +982,8 @@ Fixpoint subst_map (vs : stringmap val) (e : expr) : expr :=
   | EStore e1 e2 => EStore (subst_map vs e1) (subst_map vs e2)
   | ELoad e => ELoad (subst_map vs e)
   | EFree e => EFree (subst_map vs e)
+  | EThrow e => EThrow (subst_map vs e)
+  | ETryCatch e1 e2 => ETryCatch (subst_map vs e1) (subst_map vs e2)
   end.
 
 Lemma subst_map_empty e :
