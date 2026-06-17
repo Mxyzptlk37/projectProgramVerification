@@ -715,15 +715,69 @@ Lemma sepEntails_trans' (P Q R : sepProp) :
   (Q |~ R) -> (P |~ Q) -> P |~ R.
 Proof. intros. by eapply sepEntails_trans. Qed.
 
+  (*dumb data base that provides no guarantees*)
+Create HintDb wp_hints.
+
+(* Basis waarde- en structurele regels *)
+Global Hint Resolve Val_wp : wp_hints.
+Global Hint Resolve Lam_wp : wp_hints.
+Global Hint Resolve Rec_wp : wp_hints.
+Global Hint Resolve Seq_wp : wp_hints.
+
+(* Binaire operatoren *)
+Global Hint Resolve Op_wp : wp_hints.
+Global Hint Resolve Op_wp_error1 : wp_hints.
+Global Hint Resolve Op_wp_error2 : wp_hints.
+
+(* Control flow *)
+Global Hint Resolve If_true_wp : wp_hints.
+Global Hint Resolve If_false_wp : wp_hints.
+Global Hint Resolve If_throw_wp : wp_hints.
+
+(* Exception handling *)
+Global Hint Resolve Throw_wp : wp_hints.
+Global Hint Resolve Throw_Val_wp : wp_hints.
+Global Hint Resolve TryCatch_wp : wp_hints.
+
+(* Function applicatie *)
+Global Hint Resolve App_wp : wp_hints.
+Global Hint Resolve AppRec_wp : wp_hints.
+
+ (* Pairs *)
+Global Hint Resolve Pair_wp : wp_hints.
+Global Hint Resolve Fst_wp : wp_hints.
+Global Hint Resolve Snd_wp : wp_hints.
+
+(* Heap operaties *)
+Global Hint Resolve Alloc_wp : wp_hints.
+Global Hint Resolve Load_wp : wp_hints.
+Global Hint Resolve Store_wp : wp_hints.
+Global Hint Resolve Free_wp : wp_hints.
+
+(* Error propagatie voor heap ops *)
+Global Hint Resolve alloc_throw_wp : wp_hints.
+Global Hint Resolve load_throw_wp : wp_hints.
+Global Hint Resolve store_throw_l_wp : wp_hints.
+Global Hint Resolve store_throw_r_wp : wp_hints.
+Global Hint Resolve free_throw_wp : wp_hints.
+
+(* Context regel *)
+Global Hint Resolve wp_ctx : wp_hints.
+
+Ltac solve_wp := eauto with wp_hints.
+
+Ltac solve_sepEntails := eapply sepEntails_trans'; solve_wp.
+
+  
 Lemma Let_wp Phi EPhi x e1 e2 :
   wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) (fun vret => wp ( (EThrow (EVal vret))) Phi EPhi) |~ wp (ELet x e1 e2) Phi EPhi.
 Proof.
    unfold ELet. eapply sepEntails_trans'. 
   - apply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e)). apply App_r_ctx.
   - apply wp_mono; intros vret.
-    + eapply sepEntails_trans'.
+    +eapply sepEntails_trans'.
       * apply (wp_ctx Phi EPhi (fun e => EApp e (EVal vret)) (ELam x e2)). apply App_l_ctx.
-      * eapply sepEntails_trans'; [apply Lam_wp|apply App_wp].
+      * solve_sepEntails.
     + apply (sepEntails_trans' _ (wp (EThrow (EVal vret)) 
     (fun v0 => wp (EApp (ELam x e2) (EVal v0)) Phi EPhi) 
     (fun v0 => wp (EApp (ELam x e2) (EThrow (EVal v0))) Phi EPhi))).
@@ -740,79 +794,75 @@ Proof.
            eauto with my_hints.
 Qed.
 
+(* Let binding *)
+Global Hint Resolve Let_wp : wp_hints.
+
+
+
 (*tests of wp*)
 Lemma test_If_throw_true_wp Phi EPhi v e :
   EPhi v
   |~ wp (EIf (EVal (VBool true)) (EThrow (EVal v)) e) Phi EPhi.
 Proof.
-  eapply sepEntails_trans'.
-  -apply If_true_wp.
-  -apply Throw_Val_wp.
+  solve_sepEntails.
 Qed.
 
 Lemma test_If_throw_false_wp Phi EPhi v e :
   EPhi v
   |~ wp (EIf (EVal (VBool false)) e (EThrow (EVal v))) Phi EPhi.
 Proof.
-  eapply sepEntails_trans'.
-  -apply If_false_wp.
-  -apply Throw_Val_wp.
+  solve_sepEntails.
 Qed.
-
 
 Definition Phi1 : val -> sepProp := (fun _ => EMP).
 Definition EPhi1 : val -> sepProp := (fun _ => EMP).
 Lemma test1wp:
 EMP |~ wp test1_expr Phi1 EPhi1.
 Proof.
-unfold test1_expr. eapply sepEntails_trans'. -eapply TryCatch_wp.
-- eapply sepEntails_trans'. 
-  +eapply Op_wp; done.
-  +simpl. unfold Phi1. eapply sepEntails_refl.
+  unfold test1_expr. solve_sepEntails. eapply sepEntails_trans'. 
+    + by eapply Op_wp.
+    + simpl. unfold Phi1. eapply sepEntails_refl.
 Qed.
 
 Lemma test2wp:
 EMP |~ wp test2_expr Phi1 EPhi1.
 Proof.
-unfold test2_expr, Phi1, EPhi1. eapply sepEntails_trans'. -eapply TryCatch_wp.
-- eapply sepEntails_trans'; [eapply Throw_Val_wp|].
-  eapply sepEntails_trans'.
-    +eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor.
-    +eapply sepEntails_trans'; [eapply Lam_wp|].
-       eapply sepEntails_trans'; [eapply App_wp|].
-       eapply sepEntails_trans'; [eapply Op_wp|].
-       ++done.
-       ++eapply sepEntails_refl.
+  unfold test2_expr, Phi1, EPhi1. solve_sepEntails. solve_sepEntails.
+    eapply sepEntails_trans'.
+      + eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor.
+      + solve_sepEntails.  solve_sepEntails. 
+        eapply sepEntails_trans'; [eapply Op_wp|].
+        ++done.
+        ++eapply sepEntails_refl.
 Qed.
+
 Lemma iftest:
 EMP |~ wp (EIf (EThrow (EVal (VNat 8))) (EVal (VNat 1)) (EVal (VNat 1))) Phi1 EPhi1.
 Proof.
-  unfold Phi1, EPhi1. eapply sepEntails_trans'. 
-  -eapply If_throw_wp.
-  -by unfold sepEntails.
+  unfold Phi1, EPhi1. solve_sepEntails. eapply sepEntails_refl.
 Qed.
 
 (* Lemma test3wp:
 EMP |~ wp test3_expr Phi1 EPhi1.
 Proof.
-unfold test3_expr, Phi1, EPhi1. eapply sepEntails_trans'. -eapply TryCatch_wp.
-- eapply  sepEntails_trans'. + eapply wp_ctx ; constructor. 
-  + eapply sepEntails_trans'; [eapply Throw_Val_wp|].
-    eapply sepEntails_trans'; [eapply Throw_Val_wp|].
-
-     --eapply  (wp_ctx _ _ (fun s => EApp s (EVal (VNat 8 )) )) ; constructor.
-     --eapply sepEntails_trans'; [eapply Lam_wp|].
-       eapply sepEntails_trans'; [eapply App_wp|].
-       eapply sepEntails_trans'; [eapply Op_wp|].
-       ++done.
-       ++eapply sepEntails_refl.
+  unfold test3_expr, Phi1, EPhi1. solve_sepEntails.
+    eapply  sepEntails_trans'. 
+    + eapply wp_ctx ; constructor. 
+    + solve_sepEntails. solve_sepEntails. 
+        -- 
+        
+        eapply sepEntails_trans'; [eapply App_wp|]. eapply sepEntails_trans'; [eapply Lam_wp|].
+        eapply sepEntails_trans'; [eapply Op_wp|].
+        ++done.
+        ++eapply sepEntails_refl.
 Qed. *)
 Definition Phi8 : val -> sepProp :=  (fun _ => Ex l, l ~> (VNat 10)).
 Definition EPhi8 : val -> sepProp := (fun _ => Ex l, l ~> (VNat 10)).
 Lemma testAllocwp:
 EMP |~wp (EAlloc (EVal (VNat  10))) Phi8 EPhi8.
-Proof. unfold Phi8, EPhi8.
-  eapply sepEntails_trans. -eapply Alloc_wp.
+Proof. 
+  unfold Phi8, EPhi8.
+  solve_sepEntails.
   - eapply wp_mono;  intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros;  intros h H0; by exists x.  
 Qed.
 (* Lemma testAllocfailwp:
@@ -928,11 +978,6 @@ Proof.
                      +++ simpl. eauto with my_hints.
                  --- eauto with my_hints.
 Qed. 
-
-
-
-
-
 
 (*predicates*)
 Fixpoint is_list (xs : list nat) (v : val) : Prop :=

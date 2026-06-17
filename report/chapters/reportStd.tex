@@ -2,7 +2,7 @@
 
 
 \section{Introduction}
-We did project 3 with the second extension. In this project we took the language from week 9 and extended it with errors. We did this by making including a throw and trycatch expressions, with their corresponding rules for big step semantics and wp. For the extension we worked on getting proof mode working for our extended version and wrote and verified a recursive program in our language.
+We did project 3 with the second extension. In this project we took the language from week 9 and extended it with errors. We did this by making including a throw and trycatch expressions, with their corresponding rules for big step semantics and wp. For the extension we worked on getting proof mode working for our extended version and wrote and verified a recursive program in our language, but we did not finish the verification as we had some problems with proof mode.
 \subsection{Expected behavior}
 The expected behavior for throw and trycatch was given through a few examples. This comes roughly down to \lstinline{EThrow v}. Results in an \lstinline|error v| and that this bubbles up through all other statements except for trycatch which takes the error value and inputs it into the catch, if it encounters it in the try.
 \subsection{Verification} 
@@ -38,7 +38,9 @@ We decided a throw of an error returns the same error. This means that \lstinlin
 \subsection{Wp}
 We changed the standard definition of wp to have an exceptional post condition as mentioned in the project description. We changed it to be either have the normal post condition in the case that the result is a success and the exceptional post condition if the result is an error. This continues in our eyes quite consistently with what we did with the big step semantics.\\\\
 
-We had several types of wp rules. Some are about statements like \lstinline|EVal v| that do not have the option to produce an error. Thus, simply introduce an arbitrary exceptional post condition. Another type of rules are those that are guaranteed to produce an error like the one for throw val. Here this occurs but for the normal post condition. Then we have rules that might error, like the if rule they just pass on the post conditions.
+We had several types of wp rules. Some are about statements like \lstinline|EVal v| that do not have the option to produce an error. Thus, simply introduce an arbitrary exceptional post condition. Another type of rules are those that are guaranteed to produce an error like the one for throw val. Here this occurs but for the normal post condition. Then we have rules that might error, like the if rule they just pass on the post conditions.\\\\
+
+In additions to these types of wp rules, we encountered some problems in the end. This was because of an absence of error wp rules for the other expressions thus we needed to add those first to get proofmode working. After this there was not enough time left to get proofmode working and finish the extension.
 
 
 \subsection{Example program}
