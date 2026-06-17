@@ -843,7 +843,7 @@ Ltac solve_sepEntails := eapply sepEntails_trans'; solve_wp.
 
   
 Lemma Let_wp Phi EPhi x e1 e2 :
-  wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) (fun vret => wp ( (EThrow (EVal vret))) Phi EPhi) |~ wp (ELet x e1 e2) Phi EPhi.
+  wp e1 (fun vret => wp (subst x vret e2) Phi EPhi) (fun vret => EPhi vret) |~ wp (ELet x e1 e2) Phi EPhi.
 Proof.
    unfold ELet. eapply sepEntails_trans'. 
   - apply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e)). apply App_r_ctx.
@@ -855,17 +855,7 @@ Proof.
     (fun v0 => wp (EApp (ELam x e2) (EVal v0)) Phi EPhi) 
     (fun v0 => wp (EApp (ELam x e2) (EThrow (EVal v0))) Phi EPhi))).
       * apply (wp_ctx Phi EPhi (fun e => EApp (ELam x e2) e) (EThrow (EVal vret))). apply App_r_ctx.
-      * intros h H1. unfold wp in *. intros h2 Hdisj.
-        destruct (H1 h2 Hdisj) as (vret' & h' & Hdisj' & Hstep).
-        exists vret', h'. split; [exact Hdisj' |].
-        inversion Hstep as [[Hbig Hphi] | [Hbig Hephi]].
-        -- inversion Hbig.
-(* Admitted. *)
-        -- right. split; [done|]. intros hf Hdisj_hf.
-           exists vret', h'.
-           split; [done|].
-           right. split; [| done].
-           eauto with my_hints.
+      * intros h H1. eapply Throw_Val_wp. eapply App_wp_error. done.
 Qed.
 
 (* Let binding *)
