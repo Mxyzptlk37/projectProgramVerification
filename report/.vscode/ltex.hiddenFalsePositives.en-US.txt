@@ -1,0 +1,3 @@
+{"rule":"A_BIT_OF","sentence":"^\\QThus, we went for our second idea checking if a number is in a pair list.\\E$"}
+{"rule":"A_BIT_OF","sentence":"^\\QWhat do we mean with a pair list?\\E$"}
+{"rule":"MORFOLOGIK_RULE_EN_US","sentence":"^\\QThat is instead of wp e Phi to signify e steps to some value v and Phi holds for v, we now write wp e Phi EPhi to signify that either e steps to some successful result succes v and Phi v holds, or e steps to some error result error v and EPhi v holds.\\E$"}
