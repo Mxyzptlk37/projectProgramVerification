@@ -2,25 +2,21 @@
 
 
 \section{Introduction}
-We did project 3 with the second extension. In this project we took the language from week 9 and extended it with errors. We did this by making including a throw and trycatch expressions, with their corresponding rules for big step semantics and wp. For the extension we worked on getting proof mode working for our extended version and wrote and verified a recursive program in our language, but we did not finish the verification as we had some problems with proof mode.
+We did project 3 with the second extension. In this project we took the language from week 9 and extended it with a constructor EThrow to let us model errors as well as a ETryCatch constructor to model errors. Adding these constructors forced us to also add their corresponding rules for big step semantics and wp, and create handling for termination with an error. For the extension we worked on getting proof mode working for our extended version and wrote and verified a recursive program in our language, but we did not finish the verification as we had some problems with proof mode.
 \subsection{Expected behavior}
-The expected behavior for throw and trycatch was given through a few examples. This comes roughly down to \lstinline{EThrow v}. Results in an \lstinline|error v| and that this bubbles up through all other statements except for trycatch which takes the error value and inputs it into the catch, if it encounters it in the try.
+The expected behavior for throw and trycatch was given through a few examples, as well as the relevant wp rules for  This comes roughly down to \lstinline{EThrow v}. Results in an \lstinline|error v| and that this bubbles up through all other statements except for trycatch which takes the error value and inputs it into the catch, if it encounters it in the try.
 \subsection{Verification} 
-For the verification of our bigstep semantics there were 9 test cases given we should prove. Then we went on to proof the wp rules using our bigstep semantics. To check if the wp rules work we tried to proof some modification of these tests.
+For the verification of our big\_step semantics there were 9 test cases given we should prove. Then we went on to proof the wp rules using our big\_step semantics. To check if the wp rules work we tried to proof some modification of these tests.
 \subsection{Proof mode}
-merijn
+We have tried to extend the proofmode file to work with exceptions, but we noticed halfway through that the needed primitive rules were not sufficient yet.
 \subsection{Checking a recursive program}
 Then for the extension we needed to construct and verify a recursive program using proof mode and separation logic. This program needed to throw an error, and we needed to verify a wrapper that uses try catch to handle the error.
 \newpage
 \section{Design Decisions}
 First we not that in this report we will ignore value coercion and just denote the values directly, we do this to make our code snippets more readable.
 \subsection{Big step semantics}
-We decided to change the result of 
-\lstinline{big_step}
- to \lstinline{res} standing for result instead of \lstinline{val}.
-This is defined as either a success value or an error value. 
-Thus, our \lstinline{big_step} results in a success with a successful execution of a program and an error in case this is not caught in the program.
-This makes sense to us because otherwise you would get exceptions that never terminate and are never shown to the user.\\\\
+We decided to change the result of \lstinline{big_step} to \lstinline{res} standing for result instead of \lstinline{val}.  This is defined as either a success value or an error value.  Thus, our \lstinline{big_step} results in a success with a successful execution of a program and an error in case this is not caught in the program.
+This makes sense to us because otherwise you would get exceptions that never terminate and are never shown to the user.
 
 In the case that a function argument is an error we return the error instead of applying the function.
 This makes sense to us as we do not know if the functions would give a reasonable result on the error argument.
@@ -53,7 +49,12 @@ We think rocq is nice as proofs that would be quite long can be automated and th
 \subsection{Bas}
 We did work together on the bigstep semantics. Then for the wp rules we did the first part together again. Then I continued with the heap, if and let rules and the non error rules for the pair cases and the error rules for app and rec. In addition, I did work on making an example program we intended to verify and the required predicates for the hoare triple and a simple one value evaluation in bigstep semantics of said program.\\\\
 
-Stuff I found hard to work on was the let wp rule as the ctx rule was not proven jet and it took me a while to figure out that I needed it. Then the context rule was updated, and I did not manage to proof it anymore without unfolding wp. Another thing I found hard was to figure out what was wrong with/missing from our rules at times as we sometimes needed to go back and change things. The last thing I found hard was more deadline related as it was in the exam week and I did not really have time to focus on the project.
+Stuff I found hard to work on was the let wp rule as the ctx rule was not proven yet and it took me a while to figure out that I needed it. Then the context rule was updated, and I did not manage to proof it anymore without unfolding wp. Another thing I found hard was to figure out what was wrong with/missing from our rules at times as we sometimes needed to go back and change things. The last thing I found hard was more deadline related as it was in the exam week and I did not really have time to focus on the project.
 \subsection{Merijn}
+After working on the big\_step semantics together, I moved on to proving wp rules for some of the basic parts of the language like frame and EFree, but what took by far the most work was extending the existing rules to work with errors, and the context rule. I have also tried to extend the proofmode file for extension 2. The main problems here were first coming up with a suitable statement for big\_step\_ctx and then proving a suitable wp\_ctx as a result of it. Coming up with this rule took quite some time because initially, I did not take into account try\-catch blocks as contexts, and they change many of the assumptions that you can make, such as errors propagating.
+
+Another thing that took longer then expected was proving lemmas for weakest preconditions of programs, when parts of the proof were not working, the problem could either be the next step not being immediately obvious, but it could also be the proof rules not being correct. This makes it sometimes difficult to make progress in a proof, as you not only have to think about the next step, but also about if the goal that you are trying to proof is correct, which is sometimes quite non-trivial.
+
+Lastly, something that Proved quite difficult was extending the proofmode file. Understanding the definitions there was a challenging first step, and their reliance on the primitive rules introduced many of the same problems as mentioned before. Unfortunately, I have not been succesful in extending the proofmode.
 \section{AI use}
 For the most part it was the case that any questions we asked AI did not give a useful response. But when we got stuck on error propagation it gave a good direction to solve this, the actual answer of the ai was still so full of bugs it could not be used.

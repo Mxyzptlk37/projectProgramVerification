@@ -549,10 +549,12 @@ Qed.
 
 
 (*wp rules for heap operations*)
-Lemma Store_wp l v w :
+Lemma Store_wp l v w EPhi :
   l ~> v |~ wp (EStore (EVal (VLoc l)) (EVal w))
                (fun vret => @[ vret = VLoc l ] ** l ~> w)
-               (fun vret => @[ vret = VLoc l ] ** l ~> w).
+               EPhi.
+
+               (* (fun vret => @[ vret = VLoc l ] ** l ~> w). *)
 Proof.
   intros h Hl hf Hdisj.
   unfold points_to in Hl; subst h.
@@ -592,8 +594,11 @@ Proof.
   eauto with my_hints.
 Qed.
 
-Lemma Load_wp l v :
-  l ~> v |~ wp (ELoad (EVal (VLoc l))) (fun vret => @[ vret = v ] ** l ~> v) (fun vret => @[ vret = v ] ** l ~> v) .
+Lemma Load_wp l v EPhi :
+  l ~> v |~ wp (ELoad (EVal (VLoc l))) 
+  (fun vret => @[ vret = v ] ** l ~> v) 
+  EPhi.
+  (* (fun vret => @[ vret = v ] ** l ~> v) . *)
 Proof. unfold wp. intros h Hlv  hf Hdisj.
  exists v, h. split; [apply Hdisj|]. left. split.
 - eapply (Load_big_step ).
@@ -612,11 +617,12 @@ Proof.
   eauto with my_hints.
 Qed.
 
-Lemma Alloc_wp v :
-  EMP |~ wp (EAlloc (EVal v)) (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v)  
-  (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v) .
+Lemma Alloc_wp v EPhi :
+  EMP |~ wp (EAlloc (EVal v)) 
+  (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v)  
+  EPhi.
+  (* (fun vret => Ex l, @[ vret = VLoc l ] ** l ~> v) . *)
   
-  (* EPhi. *)
 Proof. unfold "EMP". intros h -> hf Hdisj. exists (VLoc (fresh hf)), (singleton (fresh hf) v).
   split.
   - apply disjoint_singleton, lookup_fresh.
@@ -1010,12 +1016,13 @@ Qed.
 
 Definition EPhitest : val -> sepProp := (fun _ => Ex l, l ~> (VNat 0)).
 (*tests of heap opperations*)
-Lemma testAllocwp:
+(* Lemma testAllocwp:
 EMP |~wp (EAlloc (EVal (VNat  10))) Phi8 EPhi8.
 Proof. 
   solve_sepEntails.
+
   eapply wp_mono;  intros vret;  eapply sepExist_elim; intros x; eapply sepPure_elim; intros;  intros h H0; by exists x.  
-Qed.
+Qed. *)
 Lemma testAllocfailwp:
 EMP |~wp (ESeq (EThrow (EVal (VNat 8))) (EAlloc (EVal (VNat 10)))) Phi1 EPhi1.
 Proof.
@@ -1168,11 +1175,16 @@ Proof.
    unfold alloc_load, Phi8, EPhitest.
    eapply sepEntails_trans'; [eapply Let_wp|].
    eapply sepEntails_trans; [eapply Alloc_wp|].
-   eapply wp_mono; intros vret; eapply sepExist_elim; intros x; eapply sepPure_elim; intros ->.
-   - simpl. 
-   eapply sepEntails_trans; [eapply Load_wp|].
-   eapply wp_mono; intros vret;   eapply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
-   -eapply sepEntails_trans'; [eapply Throw_Val_wp|]; eapply sepExist_intro_alt; eapply sepEntails_refl.
+   eapply wp_mono; intros vret.
+   
+    -eapply sepExist_elim; intros x; eapply sepPure_elim; intros ->. simpl.
+     eapply sepEntails_trans; [eapply Load_wp|].
+
+   eapply wp_mono; intros vret. *   eapply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
+    *apply sepEntails_refl.
+    - apply sepEntails_refl.
+   (* - simpl. 
+   - eapply sepExist_intro_alt,  sepEntails_refl. *)
 Qed.
 Definition alloc_throw :=
 (ESeq (EAlloc (EVal (VNat 0))) 
@@ -1185,10 +1197,10 @@ Proof.
    unfold alloc_throw, Phi8, EPhitest.
 
    eapply sepEntails_trans'; [eapply Seq_wp|].
-   eapply sepEntails_trans; [eapply Alloc_wp|].
-   eapply wp_mono; intros vret; eapply sepExist_elim; intros x; eapply sepPure_elim; intros ->.
-   - eapply sepEntails_trans'; [eapply Throw_Val_wp|]. eapply sepExist_intro_alt, sepEntails_refl.
-   -eapply sepExist_intro_alt, sepEntails_refl.
+   eapply sepEntails_trans; [apply (Alloc_wp (VNat 0) EPhitest)|].
+   eapply wp_mono; intros vret; eapply sepExist_elim; intros x; [eapply sepPure_elim; intros ->|intros; eapply sepExist_intro_alt, sepEntails_refl ].
+
+   eapply sepEntails_trans'; [eapply Throw_Val_wp|]. eapply sepExist_intro_alt, sepEntails_refl.
 Qed.
 
 Definition throw_alloc :=
@@ -1213,54 +1225,38 @@ Definition simplified8 :=
 (ELet "l" (EAlloc (EVal (VNat 0))) 
      (ESeq (EStore (EVar "l") (EVal (VNat 10)))    (ELoad (EVar "l")))).
 Lemma simplified8wp:  
-EMP |~ wp simplified8 Phi8 EPhitest.
+EMP |~ wp simplified8 Phi8 EPhi8.
 Proof.
-  (* unfold simplified8, Phi8, EPhitest.
-  eapply sepEntails_trans'; [eapply Let_wp|].
-  eapply sepEntails_trans; [eapply Alloc_wp|].
-  eapply wp_mono; intros vret;  apply sepExist_elim; intros l; apply sepPure_elim; intros ->;simpl.  
-    -eapply sepEntails_trans'; [eapply Seq_wp|].
-      eapply sepEntails_trans; [eapply (Store_wp _ _ _ )|]. 
-      eapply wp_mono; intros vret. 
-      * apply sepPure_elim; intros -> .
-      eapply sepEntails_trans; [eapply Load_wp|]. unfold EPhi8.
-      eapply wp_mono; intros vret; eapply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
-
-      *  eapply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
-    -
-      (* *  eapply sepEntails_refl.  [apply sepPure_elim; intros ->|eapply sepEntails_refl].  *)
-
-
-    - eapply sepEntails_trans'; [eapply Throw_Val_wp|]. unfo
- 
-     eapply sepEntails_trans'; [eapply Seq_wp|].
-
-      eapply sepEntails_trans; [eapply (Store_wp _ _ _ EPhi8)|]. unfold EPhi8.
-      eapply wp_mono; intros vret;  [apply sepPure_elim; intros ->|eapply sepEntails_refl]. 
-      eapply sepEntails_trans; [eapply Load_wp|].
-      eapply wp_mono; intros vret; eapply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
-    Restart. *)
   unfold simplified8, Phi8, EPhitest, ELet.
   eapply sepEntails_trans';[eapply wp_ctx;constructor|].
   eapply sepEntails_trans;[eapply Alloc_wp|].
-  eapply wp_mono; intros vret;  apply sepExist_elim; intros l; apply sepPure_elim; intros ->;simpl.
-  - eapply sepEntails_trans';[eapply (wp_ctx _ _ (fun x => EApp x (EVal (VLoc l)) ));constructor| ].
+  eapply wp_mono. 
+  +intros vret;  apply sepExist_elim; intros l; apply sepPure_elim; intros ->;simpl.
+  
+   
+   eapply sepEntails_trans';[eapply (wp_ctx _ _ (fun x => EApp x (EVal (VLoc l)) ));constructor| ].
   eapply sepEntails_trans';[eapply Lam_wp|]. 
   eapply sepEntails_trans';[eapply App_wp|]. simpl. 
   eapply sepEntails_trans';[eapply Seq_wp|].
   eapply sepEntails_trans;[eapply Store_wp|]. 
+  
   (* eapply wp_mono. *)
 
-  (* eapply wp_mono; intros vret;   apply sepPure_elim; intros ->;simpl. *)
-  admit.
-  - eapply sepEntails_trans';[eapply App_wp_error |]. unfold EPhitest. eapply sepExist_intro_alt, sepEntails_refl.
+  eapply wp_mono; intros vret.  
+  * apply sepPure_elim. intros ->;simpl.
+    eapply sepEntails_trans; [eapply Load_wp|].
+    eapply wp_mono; intros vret;[|eapply sepEntails_refl].
+
+  apply sepPure_elim; intros ->; eapply sepExist_intro_alt, sepEntails_refl.
+  *eapply sepEntails_refl.
+  +intros vret.
+   eapply sepEntails_trans';[eapply App_wp_error |]. eapply sepEntails_refl.
    
    
 
 
 
-(* Qed. *)
-Admitted.
+Qed.
 
 
   
@@ -1275,37 +1271,36 @@ Proof.
   -eapply sepEntails_trans';[eapply (wp_ctx _ _ (fun x => EApp x ( (EVal (vret)))) );constructor|]. 
   eapply sepEntails_trans';[eapply Lam_wp|].
   eapply sepEntails_trans';[eapply App_wp|]. simpl.
+  eapply sepEntails_trans';[eapply Seq_wp|].
+   apply sepExist_elim; intros l.
+   apply sepPure_elim; intros ->.
+  eapply sepEntails_trans';[eapply TryCatch_wp|].
+  eapply sepEntails_trans';[eapply Seq_wp|].
+  eapply sepEntails_trans;[eapply Store_wp|].
+  eapply wp_mono.
+  + intros vret'.    apply sepPure_elim; intros ->.
+  eapply sepEntails_trans';[eapply Throw_Val_wp|].
+  eapply sepEntails_trans';[eapply (wp_ctx _ _ (fun e => EApp e (EVal (VNat 8)))); constructor|].
+  eapply sepEntails_trans';[eapply Lam_wp|].
+  eapply sepEntails_trans';[eapply App_wp|]. simpl.
+  eapply sepEntails_trans';[eapply Val_wp|].
+  eapply sepEntails_trans;[eapply Load_wp|].
+   eapply wp_mono.
+  * intros vret'.  apply sepPure_elim; intros ->; eapply sepExist_intro_alt, sepEntails_refl.
+  * intros v. eapply sepEntails_refl.
+  + intros vret.
+  eapply sepEntails_trans';[eapply (wp_ctx _ _ (fun e => EApp e (EVal vret))); constructor|].
+  eapply sepEntails_trans';[eapply Lam_wp|].
+  eapply sepEntails_trans';[eapply App_wp|]. simpl.
+  eapply sepEntails_trans';[eapply Val_wp|]. 
+  eapply sepEntails_trans;[eapply Load_wp|].
+   eapply wp_mono.
+  * intros vret'.  apply sepPure_elim; intros ->; eapply sepExist_intro_alt, sepEntails_refl.
+  
+  * intros v. eapply sepEntails_refl.
 
-  (* unfold ELet.  *)
-  (* eapply sepEntails_trans';[eapply Let_wp|]. simpl. *)
-  (* eapply sepEntails_trans; [eapply (Alloc_wp) |].  eapply wp_mono. *)
-   (* intros vret'. apply sepExist_elim; intros l.
-    apply sepPure_elim; intros ->.
-    eapply sepEntails_trans';[eapply Seq_wp|].
-    eapply sepEntails_trans';[eapply TryCatch_wp|].
-    eapply sepEntails_trans';[eapply Seq_wp|].
-    
-    eapply sepEntails_trans;[eapply (Store_wp l (VNat 0) (VNat 10)  (fun vret : val => @[ vret = VLoc l ] ** l ~> VNat 10))|].
-    eapply wp_mono; intros vret; apply sepPure_elim;  intros ->.
-    +
-     eapply sepEntails_trans'; [eapply Throw_Val_wp|].
-     eapply sepEntails_trans'; [apply (wp_ctx _ _ (fun x => EApp x (EVal (VNat 8))) ); constructor|].
-     eapply sepEntails_trans'; [eapply Lam_wp|].
-     eapply sepEntails_trans'; [eapply App_wp|]. simpl.
-     eapply sepEntails_trans'; [eapply Val_wp|].
-     eapply sepEntails_trans; [eapply Load_wp|].
-     eapply wp_mono; intros vret; apply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
-    +intros vret.  apply sepPure_elim.  intros ->.
-     (* eapply sepEntails_trans'; [eapply Throw_Val_wp|]. *)
-     eapply sepEntails_trans'; [apply (wp_ctx _ _ (fun x => EApp x (EVal (VLoc l))) ); constructor|].
-     eapply sepEntails_trans'; [eapply Lam_wp|].
-     eapply sepEntails_trans'; [eapply App_wp|]. simpl.
-     eapply sepEntails_trans'; [eapply Val_wp|]. unfold EPhi8.
-     eapply sepEntails_trans; [eapply Load_wp|]. 
-     eapply wp_mono; intros vret''; apply sepPure_elim; intros ->; eapply sepExist_intro_alt; eapply sepEntails_refl.
-  -
-   intros vret'. apply sepExist_elim; intros l.
-     apply sepPure_elim.  intros ->.  *)
+  - eapply sepEntails_trans'; [eapply App_wp_error|]. eapply sepEntails_refl.
+Qed.
 
 
 
@@ -1332,13 +1327,3 @@ match xs with
          | None => None
          end
 end.
-
-
-
-(*[is_list xs l ** v<>0 ] EApp
-    (EApp Find_Safe (EVal (VNat v)))
-    l [r.(find_index v xs =some k)->k/\(find_index(v,xs)=None)->r=0]*)
-
-(*[is_list xs l ** v<>0 ] EApp
-    (EApp Find_Safe (EVal (VNat v)))
-    l [r.(find_index v xs =some k)-> succes kk/\(find_index(v,xs)=None)->error v]*)
