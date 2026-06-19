@@ -10,7 +10,7 @@ For the verification of our big\_step semantics there were 9 test cases given we
 \subsection{Proof mode}
 We have tried to extend the proofmode file to work with exceptions, but we noticed halfway through that the needed primitive rules were not sufficient yet.
 \subsection{Checking a recursive program}
-Then for the extension we needed to construct and verify a recursive program using proof mode and separation logic. This program needed to throw an error, and we needed to verify a wrapper that uses try catch to handle the error.
+For the extension we needed to construct and verify a recursive program using proof mode and separation logic. This program needed to throw an error, and we needed to verify a wrapper that uses try catch to handle the error.
 \newpage
 \section{Design Decisions}
 First we not that in this report we will ignore value coercion and just denote the values directly, we do this to make our code snippets more readable.
